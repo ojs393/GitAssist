@@ -397,8 +397,8 @@
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(400px, 52vh, 580px);
-    min-height: 380px;
+    height: clamp(440px, 58vh, 640px);
+    min-height: 420px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel-2);

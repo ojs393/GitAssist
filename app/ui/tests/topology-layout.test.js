@@ -80,6 +80,27 @@ test('This machine label stays inside the frame', () => {
   }
 });
 
+test('repo icons and names clear the top of the frame', () => {
+  for (const height of [380, 480, 640, 720]) {
+    const L = layoutRepoTopology({
+      width: 900,
+      height,
+      repos: [
+        { id: 'p1', label: 'CyberControl', visibility: 'public' },
+        { id: 'p2', label: 'GitAssist', visibility: 'public' },
+        { id: 'v1', label: 'Scrye', visibility: 'private' },
+        { id: 'v2', label: 'Nexus', visibility: 'private' },
+      ],
+    });
+    for (const n of L.nodes) {
+      const iconTop = n.y - n.r;
+      const nameBottom = n.y + n.r + LOCAL_LABEL_H;
+      assert.ok(iconTop >= 8, `h=${height} ${n.id} iconTop=${iconTop}`);
+      assert.ok(nameBottom <= height - 8, `h=${height} ${n.id} nameBottom=${nameBottom}`);
+    }
+  }
+});
+
 test('repo topology puts Public/Private between repos and local', () => {
   const repos = [
     { id: 'p1', label: 'pub-a', visibility: 'public' },

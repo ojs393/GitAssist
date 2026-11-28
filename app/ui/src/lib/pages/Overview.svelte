@@ -535,8 +535,8 @@
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(400px, 56vh, 580px);
-    min-height: 380px;
+    height: clamp(460px, 62vh, 680px);
+    min-height: 440px;
     margin: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -544,8 +544,8 @@
     overflow: hidden;
   }
   .topo-canvas.tall {
-    height: clamp(460px, 64vh, 680px);
-    min-height: 440px;
+    height: clamp(520px, 70vh, 760px);
+    min-height: 500px;
   }
   .agent-action {
     display: inline-flex;

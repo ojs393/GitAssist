@@ -8,47 +8,49 @@ const DEFAULT_ROW_PITCH = 88;
 const MIN_ROW_PITCH = 48;
 /** Dest/repo names sit under the glyph; edges stop at the label bottom. */
 const ROW_CLEARANCE = NODE_R + LOCAL_LABEL_H + 16;
-const MIN_TOP_Y = NODE_R + 8;
+/** Top inset: icon radius + sync chip above the glyph + frame pad. */
+const MIN_TOP_Y = NODE_R + 28;
+const FRAME_TOP = 12;
+const FRAME_SIDE = 8;
 
 /** Flat destinations above local (RepoDetail / legacy Overview). */
 export function layoutTopology({ width, height, destinations }) {
   const maxPerRow = Math.max(1, Math.floor((width - 80) / MIN_GAP));
   const n = destinations.length;
   const rowCount = Math.max(1, Math.ceil((n || 1) / maxPerRow));
+  const topFloor = Math.max(MIN_TOP_Y, FRAME_TOP + NODE_R);
   const maxLocalY = height - LOCAL_R - LOCAL_LABEL_H - 4;
 
   let localY = Math.min(height - LOCAL_R - LOCAL_LABEL_H - 8, maxLocalY);
   const lastCenterMaxFor = (ly) => ly - LOCAL_R - ROW_CLEARANCE;
 
-  while (lastCenterMaxFor(localY) < MIN_TOP_Y && localY < maxLocalY) {
+  while (lastCenterMaxFor(localY) < topFloor && localY < maxLocalY) {
     localY = Math.min(maxLocalY, localY + 8);
   }
 
   let lastCenterMax = lastCenterMaxFor(localY);
-  let topY = DEFAULT_TOP_Y;
+  let topY = Math.max(DEFAULT_TOP_Y, topFloor);
   let rowPitch = DEFAULT_ROW_PITCH;
 
   if (n === 0) {
     // Local alone.
   } else if (rowCount === 1) {
-    topY = Math.min(DEFAULT_TOP_Y, Math.max(MIN_TOP_Y, lastCenterMax));
+    topY = Math.min(topY, Math.max(topFloor, lastCenterMax));
   } else {
-    const naturalLast = DEFAULT_TOP_Y + (rowCount - 1) * DEFAULT_ROW_PITCH;
+    const naturalLast = topY + (rowCount - 1) * DEFAULT_ROW_PITCH;
     if (naturalLast <= lastCenterMax) {
-      topY = DEFAULT_TOP_Y;
       rowPitch = DEFAULT_ROW_PITCH;
     } else {
       const topAtMinPitch = lastCenterMax - (rowCount - 1) * MIN_ROW_PITCH;
-      if (topAtMinPitch >= DEFAULT_TOP_Y) {
-        topY = DEFAULT_TOP_Y;
+      if (topAtMinPitch >= topY) {
         rowPitch = (lastCenterMax - topY) / (rowCount - 1);
-      } else if (topAtMinPitch >= MIN_TOP_Y) {
+      } else if (topAtMinPitch >= topFloor) {
         topY = topAtMinPitch;
         rowPitch = MIN_ROW_PITCH;
       } else {
-        topY = MIN_TOP_Y;
+        topY = topFloor;
         if (lastCenterMax - topY < 0 && localY < maxLocalY) {
-          localY = Math.min(maxLocalY, MIN_TOP_Y + LOCAL_R + ROW_CLEARANCE);
+          localY = Math.min(maxLocalY, topFloor + LOCAL_R + ROW_CLEARANCE);
           lastCenterMax = lastCenterMaxFor(localY);
         }
         rowPitch = Math.max(0, (lastCenterMaxFor(localY) - topY) / (rowCount - 1));
@@ -115,17 +117,29 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
   const minGap = Math.max(64, Math.round(MIN_REPO_GAP * scale));
   const minPitch = Math.max(72, Math.round(MIN_REPO_ROW_PITCH * scale));
 
-  const edgePad = Math.max(14, Math.min(22, width * 0.018));
+  const edgePad = Math.max(FRAME_SIDE + 6, Math.min(22, width * 0.018));
   // Keep glyph + "This machine" label inside the frame.
   const maxLocalY = height - localR - localLabelH - 6;
   let localY = Math.min(maxLocalY, Math.max(localR + hubLabelH + 40, maxLocalY));
   const local = { x: width / 2, y: localY, r: localR };
 
-  // Hubs close above This machine; leave room for labels under the icons.
-  const hubY = Math.max(
-    HUB_R + hubLabelH + 28,
-    Math.min(localY - localR - HUB_R - hubAbove - hubLabelH, localY - localR - HUB_R - hubLabelH - 16),
+  // Sync chip sits above each repo icon — keep the whole stack inside the frame.
+  const syncAbove = Math.round(18 * scale);
+  const topMin = FRAME_TOP + REPO_R + syncAbove;
+  const repoLabelH = localLabelH;
+  const gapRepoToHub = Math.round(16 * scale);
+
+  // Prefer hubs just above This machine; never so high that repos clip the top.
+  let hubY = Math.min(
+    localY - localR - HUB_R - hubAbove - hubLabelH,
+    localY - localR - HUB_R - hubLabelH - 16,
   );
+  hubY = Math.max(HUB_R + hubLabelH + topMin + REPO_R + repoLabelH + gapRepoToHub, hubY);
+
+  // If the frame is short, pull hubs down toward local so repos keep top clearance.
+  const minHubForRepos = topMin + REPO_R + repoLabelH + gapRepoToHub + HUB_R;
+  if (hubY < minHubForRepos) hubY = Math.min(localY - localR - HUB_R - hubLabelH - 8, Math.max(hubY, minHubForRepos));
+
   const mid = width / 2;
   const leftShare = publicRepos.length + privateRepos.length === 0
     ? 0.5
@@ -161,9 +175,12 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
   ];
 
   const hubByVis = { public: hubs[0], private: hubs[1] };
-  const repoLabelH = localLabelH;
   // Repos sit above hubs; leave room for the name under each repo before the hub glyph.
-  const maxRepoBottom = hubY - HUB_R - REPO_R - repoLabelH - Math.round(18 * scale);
+  let maxRepoBottom = hubY - HUB_R - REPO_R - repoLabelH - gapRepoToHub;
+  if (maxRepoBottom < topMin) {
+    // Short frame: park a single row at topMin and accept tighter hub spacing.
+    maxRepoBottom = topMin;
+  }
 
   function placeColumn(list, band) {
     const nodes = [];
@@ -171,7 +188,6 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
     const inner = Math.max(80, band.x1 - band.x0);
     const maxPerRow = Math.max(1, Math.floor(inner / minGap));
     const rowCount = Math.ceil(list.length / maxPerRow);
-    const topMin = REPO_R + 10;
     let pitch = minPitch;
     let topY = topMin;
     if (rowCount > 1) {
@@ -180,11 +196,17 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
         pitch = (maxRepoBottom - topMin) / (rowCount - 1);
         topY = topMin;
       } else {
-        pitch = Math.max(Math.round(64 * scale), (maxRepoBottom - topMin) / (rowCount - 1));
-        topY = Math.max(topMin, maxRepoBottom - (rowCount - 1) * pitch);
+        pitch = Math.max(Math.round(70 * scale), (maxRepoBottom - topMin) / Math.max(1, rowCount - 1));
+        topY = topMin;
+        // If rows still overflow, compress pitch but never raise above the top inset.
+        if (topY + (rowCount - 1) * pitch > maxRepoBottom && maxRepoBottom > topMin) {
+          pitch = (maxRepoBottom - topMin) / (rowCount - 1);
+        }
       }
     } else {
-      topY = Math.max(topMin, Math.min(maxRepoBottom, topMin + (maxRepoBottom - topMin) * 0.28));
+      // Single row: sit clearly below the top edge, not flush to the border.
+      const room = Math.max(0, maxRepoBottom - topMin);
+      topY = topMin + Math.min(room * 0.12, Math.round(24 * scale));
     }
 
     list.forEach((repo, i) => {
