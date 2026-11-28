@@ -26,7 +26,7 @@ test('short viewport compresses rows clear of local', () => {
   const L = layoutTopology({ width: 400, height: 420, destinations: dests });
   const ys = new Set(L.nodes.map((n) => Math.round(n.y)));
   assert.ok(ys.size >= 2);
-  const lastBottom = Math.max(...L.nodes.map((n) => n.y + n.r));
+  const lastBottom = Math.max(...L.nodes.map((n) => n.y + n.r + LOCAL_LABEL_H));
   const localTop = L.local.y - L.local.r;
   assert.ok(lastBottom <= localTop - 8, `lastBottom=${lastBottom} localTop=${localTop}`);
 });
@@ -34,10 +34,30 @@ test('short viewport compresses rows clear of local', () => {
 test('very short viewport keeps destinations above local', () => {
   const dests = Array.from({ length: 12 }, (_, i) => ({ id: String(i), label: `r${i}`, paused: false }));
   const L = layoutTopology({ width: 400, height: 300, destinations: dests });
-  const lastBottom = Math.max(...L.nodes.map((n) => n.y + n.r));
+  const lastBottom = Math.max(...L.nodes.map((n) => n.y + n.r + LOCAL_LABEL_H));
   const localTop = L.local.y - L.local.r;
   assert.ok(lastBottom <= localTop - 8, `lastBottom=${lastBottom} localTop=${localTop}`);
   assert.ok(L.local.y + L.local.r + LOCAL_LABEL_H <= 300 + 0.01);
+});
+
+test('edges stop at label bottoms not through names', () => {
+  const L = layoutRepoTopology({
+    width: 900,
+    height: 640,
+    repos: [
+      { id: 'p1', label: 'pub', visibility: 'public' },
+      { id: 'v1', label: 'priv', visibility: 'private' },
+    ],
+  });
+  const pub = L.nodes.find((n) => n.id === 'p1');
+  const hub = L.hubs.find((h) => h.visibility === 'public');
+  const repoEdge = L.edges.find((e) => e.id === 'p1');
+  const labelBottom = pub.y + pub.r + LOCAL_LABEL_H;
+  assert.ok(repoEdge.d.includes(String(Math.round(labelBottom))) || repoEdge.d.includes(String(labelBottom)));
+  const hubEdge = L.edges.find((e) => e.id === 'local-hub-public');
+  const hubLabelBottom = hub.y + hub.r + hub.labelH;
+  assert.ok(hubEdge.d.includes(String(Math.round(hubLabelBottom))) || hubEdge.d.includes(String(hubLabelBottom)));
+  assert.ok(pub.y + pub.r + LOCAL_LABEL_H <= hub.y - hub.r - 4, 'repo name must clear hub glyph');
 });
 
 test('This machine label stays inside the frame', () => {

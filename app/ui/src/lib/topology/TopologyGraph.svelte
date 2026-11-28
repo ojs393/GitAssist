@@ -234,7 +234,7 @@
             {/if}
           </span>
           {#if sync}<span class="topo-sync" title={syncTitle(node)}>{sync}</span>{/if}
-          <span class="topo-label above" title={node.label}>{node.label}</span>
+          <span class="topo-label below" title={node.label}>{node.label}</span>
         </span>
       </button>
     {/each}

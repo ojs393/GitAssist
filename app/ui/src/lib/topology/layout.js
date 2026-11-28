@@ -6,7 +6,8 @@ export const LOCAL_LABEL_H = 22;
 const DEFAULT_TOP_Y = 96;
 const DEFAULT_ROW_PITCH = 88;
 const MIN_ROW_PITCH = 48;
-const ROW_CLEARANCE = NODE_R + 20;
+/** Dest/repo names sit under the glyph; edges stop at the label bottom. */
+const ROW_CLEARANCE = NODE_R + LOCAL_LABEL_H + 16;
 const MIN_TOP_Y = NODE_R + 8;
 
 /** Flat destinations above local (RepoDetail / legacy Overview). */
@@ -67,12 +68,14 @@ export function layoutTopology({ width, height, destinations }) {
     const x = startX + idx * MIN_GAP;
     const y = topY + row * rowPitch;
     nodes.push({ ...d, x, y, r: NODE_R, kind: 'dest' });
+    // Stop at the bottom of the name under the icon — never through the text.
+    const labelBottom = y + NODE_R + LOCAL_LABEL_H;
     edges.push({
       id: d.id,
       kind: 'dest',
       paused: !!d.paused,
       interactive: true,
-      d: curve(local.x, local.y - LOCAL_R, x, y + NODE_R),
+      d: curve(local.x, local.y - LOCAL_R, x, labelBottom),
     });
   });
   return { local, hubs: [], nodes, edges };
@@ -158,8 +161,9 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
   ];
 
   const hubByVis = { public: hubs[0], private: hubs[1] };
-  // Repos sit above hubs; keep clear of hub icons (labels are under hubs).
-  const maxRepoBottom = hubY - HUB_R - REPO_R - Math.round(24 * scale);
+  const repoLabelH = localLabelH;
+  // Repos sit above hubs; leave room for the name under each repo before the hub glyph.
+  const maxRepoBottom = hubY - HUB_R - REPO_R - repoLabelH - Math.round(18 * scale);
 
   function placeColumn(list, band) {
     const nodes = [];
@@ -204,14 +208,14 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
 
   const edges = [];
   for (const hub of hubs) {
-    // End at the bottom of the hub label so the stroke never crosses "Public"/"Private".
-    const hubBottom = hub.y + hub.r + hub.labelH;
+    // From This machine up: stop at the bottom of "Public"/"Private", not through the words.
+    const hubLabelBottom = hub.y + hub.r + hub.labelH;
     edges.push({
       id: `local-${hub.id}`,
       kind: 'hub',
       paused: false,
       interactive: false,
-      d: curve(local.x, local.y - localR, hub.x, hubBottom),
+      d: curve(local.x, local.y - localR, hub.x, hubLabelBottom),
     });
   }
   nodes.forEach((node, i) => {
@@ -219,12 +223,14 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
       hubByVis[node.visibility === 'public' ? 'public' : 'private'] ??
       hubs.find((h) => h.id === node.hubId);
     if (!hub) return;
+    // From hub up: stop at the bottom of the repo name under the icon.
+    const repoLabelBottom = node.y + node.r + repoLabelH;
     edges.push({
       id: node.id,
       kind: 'repo',
       paused: !!node.paused,
       interactive: false,
-      d: curve(hub.x, hub.y - hub.r, node.x, node.y + node.r),
+      d: curve(hub.x, hub.y - hub.r, node.x, repoLabelBottom),
       i,
     });
   });
