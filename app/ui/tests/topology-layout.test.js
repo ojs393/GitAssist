@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutTopology, layoutRepoTopology, hubForVisibility } from '../src/lib/topology/layout.js';
+import { layoutTopology, layoutRepoTopology, hubForVisibility, LOCAL_LABEL_H } from '../src/lib/topology/layout.js';
 import { assignRepoHub } from '../src/lib/topology/assignRepoHub.js';
 
 test('one destination centers above local', () => {
@@ -37,7 +37,27 @@ test('very short viewport keeps destinations above local', () => {
   const lastBottom = Math.max(...L.nodes.map((n) => n.y + n.r));
   const localTop = L.local.y - L.local.r;
   assert.ok(lastBottom <= localTop - 8, `lastBottom=${lastBottom} localTop=${localTop}`);
-  assert.ok(L.local.y + L.local.r <= 300 + 0.01);
+  assert.ok(L.local.y + L.local.r + LOCAL_LABEL_H <= 300 + 0.01);
+});
+
+test('This machine label stays inside the frame', () => {
+  for (const height of [300, 380, 480, 640]) {
+    const L = layoutRepoTopology({
+      width: 900,
+      height,
+      repos: [
+        { id: 'p1', label: 'pub', visibility: 'public' },
+        { id: 'v1', label: 'priv', visibility: 'private' },
+      ],
+    });
+    const labelBottom = L.local.y + L.local.r + LOCAL_LABEL_H;
+    assert.ok(labelBottom <= height + 0.01, `h=${height} labelBottom=${labelBottom}`);
+    assert.ok(L.local.y - L.local.r >= 0, `h=${height} local top clipped`);
+    for (const hub of L.hubs) {
+      const hubLabelBottom = hub.y + hub.r + (hub.labelH ?? LOCAL_LABEL_H);
+      assert.ok(hubLabelBottom <= L.local.y - L.local.r - 4, `h=${height} hub label overlaps local`);
+    }
+  }
 });
 
 test('repo topology puts Public/Private between repos and local', () => {

@@ -1,6 +1,8 @@
 const MIN_GAP = 88;
 const NODE_R = 28;
 const LOCAL_R = 36;
+/** Room under the local glyph for the "This machine" label (gap + line). */
+export const LOCAL_LABEL_H = 22;
 const DEFAULT_TOP_Y = 96;
 const DEFAULT_ROW_PITCH = 88;
 const MIN_ROW_PITCH = 48;
@@ -12,9 +14,9 @@ export function layoutTopology({ width, height, destinations }) {
   const maxPerRow = Math.max(1, Math.floor((width - 80) / MIN_GAP));
   const n = destinations.length;
   const rowCount = Math.max(1, Math.ceil((n || 1) / maxPerRow));
-  const maxLocalY = height - LOCAL_R - 4;
+  const maxLocalY = height - LOCAL_R - LOCAL_LABEL_H - 4;
 
-  let localY = Math.min(height - 72, maxLocalY);
+  let localY = Math.min(height - LOCAL_R - LOCAL_LABEL_H - 8, maxLocalY);
   const lastCenterMaxFor = (ly) => ly - LOCAL_R - ROW_CLEARANCE;
 
   while (lastCenterMaxFor(localY) < MIN_TOP_Y && localY < maxLocalY) {
@@ -104,18 +106,23 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
   const REPO_R = Math.round(BASE_REPO_R * scale);
   const HUB_R = Math.round(BASE_HUB_R * scale);
   const localR = Math.round(LOCAL_R * scale);
+  const localLabelH = Math.round(LOCAL_LABEL_H * Math.max(0.9, scale));
   const hubLabelH = Math.round(HUB_LABEL_H * Math.max(0.85, scale));
   const hubAbove = Math.round(HUB_ABOVE_LOCAL * scale);
   const minGap = Math.max(64, Math.round(MIN_REPO_GAP * scale));
   const minPitch = Math.max(72, Math.round(MIN_REPO_ROW_PITCH * scale));
 
   const edgePad = Math.max(14, Math.min(22, width * 0.018));
-  const maxLocalY = height - localR - 6;
-  let localY = Math.min(height - Math.round(36 * scale), maxLocalY);
+  // Keep glyph + "This machine" label inside the frame.
+  const maxLocalY = height - localR - localLabelH - 6;
+  let localY = Math.min(maxLocalY, Math.max(localR + hubLabelH + 40, maxLocalY));
   const local = { x: width / 2, y: localY, r: localR };
 
   // Hubs close above This machine; leave room for labels under the icons.
-  const hubY = Math.max(HUB_R + hubLabelH + 28, localY - localR - HUB_R - hubAbove - hubLabelH);
+  const hubY = Math.max(
+    HUB_R + hubLabelH + 28,
+    Math.min(localY - localR - HUB_R - hubAbove - hubLabelH, localY - localR - HUB_R - hubLabelH - 16),
+  );
   const mid = width / 2;
   const leftShare = publicRepos.length + privateRepos.length === 0
     ? 0.5

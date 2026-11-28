@@ -397,8 +397,12 @@
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(360px, 48vh, 560px);
-    min-height: 360px;
+    height: clamp(400px, 52vh, 580px);
+    min-height: 380px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    overflow: hidden;
   }
   .push-out { white-space: pre-wrap; margin-top: 12px; color: var(--fg-2); }
   .banner { margin: 0 0 10px; }
