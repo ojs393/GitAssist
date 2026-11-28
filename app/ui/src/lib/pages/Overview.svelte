@@ -28,6 +28,7 @@
   let addOpen = $state(false);
   let addRepo = $state(null);
   let addExisting = $state([]);
+  let agentDetail = $state(null);
 
   const inflightPause = new Set();
   let loadGen = 0;
@@ -418,17 +419,13 @@
         onnodeclick={(_id, node) => {
           if (node?.path) onnavigate('repos', { repo: node.path, tab: 'work' });
         }}
-        onhubclick={(vis) => onnavigate('repos')}
+        onhubclick={() => onnavigate('repos')}
         onedgepause={togglePause}
       />
     </div>
   </section>
 
-  <div class="sheet runs-strip">
-    <RunsPanel {onnavigate} />
-  </div>
-
-  <details class="sheet agents-fold">
+  <details class="sheet agents-fold" open>
     <summary class="sheet-head">
       <div class="sheet-title"><Icon name="sparkle" size={14} /> Agents</div>
       <span class="muted-2 small">{installed.length}/{report.adapters.length}</span>
@@ -454,6 +451,9 @@
             {:else}
               <ActionButton run={() => api.jobStartApply(a.id)} label="Apply" size="sm" doneLabel="Queued" onresult={refresh} go={true} />
             {/if}
+            <button type="button" class="icon-btn sm" title="View {a.name} details" aria-label="View {a.name} details" onclick={() => (agentDetail = a)}>
+              <Icon name="chevron-right" size={14} />
+            </button>
           </span>
         </li>
       {:else}
@@ -462,6 +462,10 @@
     </ul>
     <p class="muted-2 small footnote">Sync repairs hooks, PATH, login, and every agent rule file, then re-checks shells.</p>
   </details>
+
+  <div class="sheet runs-strip">
+    <RunsPanel {onnavigate} />
+  </div>
 
   {#if checkedAt}<p class="checked muted-2">Checked {checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · <button class="link-text" onclick={() => (wizard = true)}>Setup again</button></p>{/if}
 {/if}
@@ -486,18 +490,68 @@
   onclose={() => (addOpen = false)}
 />
 
+<Modal open={!!agentDetail} onclose={() => (agentDetail = null)} title={agentDetail?.name || 'Agent'}>
+  {#if agentDetail}
+    {@const st = AGENT[agentDetail.status] ?? ['muted', '—']}
+    <div class="agent-detail">
+      <div class="agent-detail-status">
+        <span class="agent-glyph"><Icon name={'agent-' + agentDetail.id} size={16} /></span>
+        <span class="pill {st[0]}">{st[1]}</span>
+      </div>
+      {#if agentDetail.files?.length}
+        <p class="muted small">Files GitAssist manages</p>
+        <ul class="agent-detail-list">
+          {#each agentDetail.files as f}<li class="mono small break">{f}</li>{/each}
+        </ul>
+      {/if}
+      {#if agentDetail.manual?.length}
+        <p class="muted small">Manual steps</p>
+        <ol class="agent-detail-list">
+          {#each agentDetail.manual as m}<li class="small">{m}</li>{/each}
+        </ol>
+      {/if}
+      {#if agentDetail.limits?.length}
+        <p class="muted small">Limits</p>
+        <ul class="agent-detail-list">
+          {#each agentDetail.limits as l}<li class="small">{l}</li>{/each}
+        </ul>
+      {/if}
+      {#if !agentDetail.files?.length && !agentDetail.manual?.length && !agentDetail.limits?.length}
+        <p class="muted small">No extra details for this agent yet.</p>
+      {/if}
+      <div class="agent-detail-actions">
+        {#if agentDetail.status === 'current'}
+          <ActionButton run={() => api.removeAdapter(agentDetail.id)} label="Remove" kind="ghost" size="sm" doneLabel="Ok" onresult={() => { agentDetail = null; refresh(); }} />
+        {:else if agentDetail.status !== 'not_detected'}
+          <ActionButton run={() => api.jobStartApply(agentDetail.id)} label="Apply" size="sm" doneLabel="Queued" onresult={() => { agentDetail = null; refresh(); }} go={true} />
+        {/if}
+      </div>
+    </div>
+  {/if}
+</Modal>
+
 <style>
   .topo-stage { display: flex; flex-direction: column; gap: 6px; }
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(400px, 56vh, 700px);
-    min-height: 400px;
+    height: clamp(300px, 44vh, 480px);
+    min-height: 280px;
     margin: 0 -4px;
   }
   .topo-canvas.tall {
-    height: clamp(480px, 68vh, 860px);
-    min-height: 480px;
+    height: clamp(340px, 54vh, 560px);
+    min-height: 320px;
+  }
+  .agent-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    justify-self: end;
+  }
+  .icon-btn.sm {
+    width: 26px;
+    height: 26px;
   }
   .runs-strip {
     padding: 0;
@@ -536,4 +590,9 @@
   }
   .pick-row:hover { background: var(--accent-softer); }
   .pick-row strong { font-size: 12.5px; }
+  .agent-detail { display: flex; flex-direction: column; gap: 10px; }
+  .agent-detail-status { display: flex; align-items: center; gap: 10px; }
+  .agent-detail-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .agent-detail-list:not(ol) { list-style: disc; }
+  .agent-detail-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 </style>

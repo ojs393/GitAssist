@@ -104,14 +104,16 @@
         {@const vis = VIS[r.visibility] ?? VIS.unknown}
         <div class="repo-card-wrap">
           <button type="button" class="repo-card" onclick={() => (selected = r)}>
-            <RepoAvatar login={r.avatar_login || ''} owner={r.owner || 'unknown'} size={36} />
+            <RepoAvatar login={r.avatar_login || (r.slug ? String(r.slug).split('/')[0] : '') || ''} owner={r.owner || 'unknown'} size={36} src={r.app_icon || ''} />
             <span class="repo-card-body">
-              <strong>{r.name}</strong>
+              <span class="repo-card-title">
+                <strong>{r.name}</strong>
+                {#if r.slug && vis[1]}
+                  <span class="repo-vis pill {r.visibility === 'public' ? 'warn' : r.visibility === 'private' ? 'ok' : ''}"><Icon name={vis[0]} size={11} /> {vis[1]}</span>
+                {/if}
+              </span>
               <span class="muted-2 small">{r.slug ? `${r.host === 'github.com' ? '' : r.host + ' · '}${r.slug}` : 'No remote'} · {own}</span>
               <span class="muted small">{r.branch || '—'} · {r.last_push ? relativeTime(r.last_push) : r.last_commit ? relativeTime(r.last_commit) : '—'}</span>
-              {#if r.slug && vis[1]}
-                <span class="repo-vis pill {r.visibility === 'public' ? 'warn' : r.visibility === 'private' ? 'ok' : ''}"><Icon name={vis[0]} size={11} /> {vis[1]}</span>
-              {/if}
             </span>
             <span class="go"><Icon name="chevron-right" size={14} /></span>
           </button>

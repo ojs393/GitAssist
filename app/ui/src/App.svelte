@@ -1,11 +1,12 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, NAV, TAB_ICONS, PAGES } from './lib/api.js';
+  import { api, NAV, TAB_ICONS, PAGES, RULES_HUBS, hubForTab } from './lib/api.js';
   import Icon from './lib/ui/Icon.svelte';
   import logo from './assets/logo.png';
   import Toggle from './lib/ui/Toggle.svelte';
   import Overview from './lib/pages/Overview.svelte';
   import Rules from './lib/pages/Rules.svelte';
+  import RulesHub from './lib/pages/RulesHub.svelte';
   import Ignore from './lib/pages/Ignore.svelte';
   import Settings from './lib/pages/Settings.svelte';
   import Branches from './lib/pages/Branches.svelte';
@@ -149,6 +150,11 @@
   }
 
   function goNav(item) {
+    // Commits / PRs: always return to the hub overview (not stay on a detail child).
+    if (item.id === 'commits' || item.id === 'prs') {
+      go(item.id);
+      return;
+    }
     if (item.children?.includes(section)) return;
     go(item.target ?? item.id);
   }
@@ -229,14 +235,24 @@
         />
       {:else if section === 'activity'}
         <Activity {tabs} />
+      {:else if section === 'commits' || section === 'prs'}
+        <RulesHub
+          bind:config
+          groupId={section}
+          {tabs}
+          children={RULES_HUBS[section]?.children ?? []}
+          onopen={(id) => go(id)}
+        />
       {:else if tabById(section)}
         {#key section}
           <Rules
             bind:config
             tab={tabById(section)}
-            siblings={NAV.find((n) => n.children?.includes(section))?.children ?? []}
+            siblings={[]}
             {tabs}
             onselect={go}
+            hubId={hubForTab(section)}
+            onback={() => go(hubForTab(section) || 'overview')}
             repoOptions={repoList}
             appliesPath=""
             onapplies={(path) => {

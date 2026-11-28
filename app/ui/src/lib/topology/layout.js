@@ -76,13 +76,15 @@ export function layoutTopology({ width, height, destinations }) {
   return { local, hubs: [], nodes, edges };
 }
 
-const REPO_R = 30;
-const HUB_R = 30;
+const BASE_REPO_R = 30;
+const BASE_HUB_R = 30;
 /** Space reserved under hub icon for the Public/Private label. */
 export const HUB_LABEL_H = 22;
 const MIN_REPO_GAP = 88;
 const MIN_REPO_ROW_PITCH = 100;
 const HUB_ABOVE_LOCAL = 48;
+/** Reference height the radii were tuned for; shorter canvases scale down. */
+const LAYOUT_REF_H = 520;
 
 export function hubForVisibility(visibility) {
   if (visibility === 'public') return 'public';
@@ -98,13 +100,22 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
     else privateRepos.push(r);
   }
 
+  const scale = Math.max(0.72, Math.min(1, (height || LAYOUT_REF_H) / LAYOUT_REF_H));
+  const REPO_R = Math.round(BASE_REPO_R * scale);
+  const HUB_R = Math.round(BASE_HUB_R * scale);
+  const localR = Math.round(LOCAL_R * scale);
+  const hubLabelH = Math.round(HUB_LABEL_H * Math.max(0.85, scale));
+  const hubAbove = Math.round(HUB_ABOVE_LOCAL * scale);
+  const minGap = Math.max(64, Math.round(MIN_REPO_GAP * scale));
+  const minPitch = Math.max(72, Math.round(MIN_REPO_ROW_PITCH * scale));
+
   const edgePad = Math.max(14, Math.min(22, width * 0.018));
-  const maxLocalY = height - LOCAL_R - 6;
-  let localY = Math.min(height - 40, maxLocalY);
-  const local = { x: width / 2, y: localY, r: LOCAL_R };
+  const maxLocalY = height - localR - 6;
+  let localY = Math.min(height - Math.round(36 * scale), maxLocalY);
+  const local = { x: width / 2, y: localY, r: localR };
 
   // Hubs close above This machine; leave room for labels under the icons.
-  const hubY = Math.max(HUB_R + HUB_LABEL_H + 36, localY - LOCAL_R - HUB_R - HUB_ABOVE_LOCAL - HUB_LABEL_H);
+  const hubY = Math.max(HUB_R + hubLabelH + 28, localY - localR - HUB_R - hubAbove - hubLabelH);
   const mid = width / 2;
   const leftShare = publicRepos.length + privateRepos.length === 0
     ? 0.5
@@ -125,7 +136,7 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
       x: leftX,
       y: hubY,
       r: HUB_R,
-      labelH: HUB_LABEL_H,
+      labelH: hubLabelH,
     },
     {
       id: 'hub-private',
@@ -135,34 +146,34 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
       x: rightX,
       y: hubY,
       r: HUB_R,
-      labelH: HUB_LABEL_H,
+      labelH: hubLabelH,
     },
   ];
 
   const hubByVis = { public: hubs[0], private: hubs[1] };
   // Repos sit above hubs; keep clear of hub icons (labels are under hubs).
-  const maxRepoBottom = hubY - HUB_R - REPO_R - 28;
+  const maxRepoBottom = hubY - HUB_R - REPO_R - Math.round(24 * scale);
 
   function placeColumn(list, band) {
     const nodes = [];
     if (!list.length) return nodes;
     const inner = Math.max(80, band.x1 - band.x0);
-    const maxPerRow = Math.max(1, Math.floor(inner / MIN_REPO_GAP));
+    const maxPerRow = Math.max(1, Math.floor(inner / minGap));
     const rowCount = Math.ceil(list.length / maxPerRow);
     const topMin = REPO_R + 10;
-    let pitch = MIN_REPO_ROW_PITCH;
+    let pitch = minPitch;
     let topY = topMin;
     if (rowCount > 1) {
-      const natural = topMin + (rowCount - 1) * MIN_REPO_ROW_PITCH;
+      const natural = topMin + (rowCount - 1) * minPitch;
       if (natural <= maxRepoBottom) {
         pitch = (maxRepoBottom - topMin) / (rowCount - 1);
         topY = topMin;
       } else {
-        pitch = Math.max(78, (maxRepoBottom - topMin) / (rowCount - 1));
+        pitch = Math.max(Math.round(64 * scale), (maxRepoBottom - topMin) / (rowCount - 1));
         topY = Math.max(topMin, maxRepoBottom - (rowCount - 1) * pitch);
       }
     } else {
-      topY = Math.max(topMin, Math.min(maxRepoBottom, topMin + (maxRepoBottom - topMin) * 0.35));
+      topY = Math.max(topMin, Math.min(maxRepoBottom, topMin + (maxRepoBottom - topMin) * 0.28));
     }
 
     list.forEach((repo, i) => {
@@ -193,7 +204,7 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
       kind: 'hub',
       paused: false,
       interactive: false,
-      d: curve(local.x, local.y - LOCAL_R, hub.x, hubBottom),
+      d: curve(local.x, local.y - localR, hub.x, hubBottom),
     });
   }
   nodes.forEach((node, i) => {

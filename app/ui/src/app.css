@@ -224,12 +224,12 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 .tile-label { font-weight: 600; font-size: 12px; }
 .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; flex-wrap: wrap; }
 
-/* Status rows under the hero — icon · label · controls (right) */
+/* Status tiles under the hero — 2×2 so labels fit on small windows */
 .status-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 4px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
   overflow: visible;
   position: relative;
   z-index: 5;
@@ -238,16 +238,17 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   min-width: 0;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--line-soft);
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--panel-2);
 }
-.status-cell:last-child { border-bottom: 0; }
 .status-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 6px;
   display: grid;
   place-items: center;
@@ -260,8 +261,8 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 .status-icon.idle { background: var(--warn-soft); color: var(--warn); }
 .status-label {
   font-weight: 600;
-  font-size: 13px;
-  line-height: 1.2;
+  font-size: 11.5px;
+  line-height: 1.15;
   color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
@@ -273,7 +274,7 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex: none;
 }
 .status-state {
@@ -429,13 +430,13 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 
 /* Agent rows: one line each, never wrapping */
 .agent-rows { list-style: none; margin: 0; padding: 0; }
-.agent-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 22px 88px 88px; align-items: center; gap: 8px; padding: 5px 2px; border-top: 1px solid var(--line-soft); white-space: nowrap; min-height: 36px; }
+.agent-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 22px 72px minmax(96px, auto); align-items: center; gap: 8px; padding: 5px 2px; border-top: 1px solid var(--line-soft); white-space: nowrap; min-height: 36px; }
 .agent-row:first-child { border-top: 0; }
 .info-slot { display: flex; justify-content: center; }
 .agent-row > .pill { justify-self: start; }
 .agent-glyph { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--panel-3); color: var(--fg); flex: none; }
 .agent-name { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.agent-action { display: flex; justify-content: flex-end; min-width: 72px; }
+.agent-action { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 96px; }
 .agent-action .action { align-items: flex-end; }
 .agent-action .action-error { white-space: normal; max-width: 200px; }
 
@@ -484,8 +485,11 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 @media (max-width: 760px) {
   .wz-points { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: 1fr 1fr; }
-  .agent-row { grid-template-columns: 26px minmax(0, 1fr) 22px 0 72px; }
+  .status-bar { grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; }
+  .status-label { font-size: 11px; }
+  .agent-row { grid-template-columns: 26px minmax(0, 1fr) 22px 0 minmax(88px, auto); }
   .agent-row > .pill { display: none; }
+  .agent-rows.compact .agent-row { grid-template-columns: 22px minmax(0, 1fr) 18px 0 minmax(88px, auto); }
 }
 
 /* Repos */
@@ -571,7 +575,7 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   min-height: 36px;
   padding: 6px 2px;
   gap: 6px;
-  grid-template-columns: 22px minmax(0, 1fr) 18px 56px 72px;
+  grid-template-columns: 22px minmax(0, 1fr) 18px 48px minmax(100px, auto);
 }
 .agent-rows.compact .agent-glyph { width: 20px; height: 20px; border-radius: 6px; }
 .run-item { border-radius: 8px; }
@@ -608,19 +612,29 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 .runs-sub { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 650; margin: 8px 0 4px; }
 .repo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
   width: 100%;
+  align-items: stretch;
 }
 .repo-grid.fill { min-height: 180px; align-content: start; }
-.repo-card-wrap { position: relative; display: flex; flex-direction: column; min-height: 100%; }
+.repo-card-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+}
 .repo-card {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   width: 100%;
   flex: 1;
-  min-height: 72px;
+  height: 100%;
+  min-height: 96px;
   padding: 10px 12px;
   border: 0;
   border-radius: var(--radius);
@@ -633,19 +647,34 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 .repo-card:hover { background: var(--accent-softer); }
 .repo-card .go { margin-left: auto; color: var(--muted-2); flex: none; align-self: center; }
 .repo-card:hover .go { color: var(--accent); }
-.repo-card-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
-.repo-card-body strong { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.repo-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.repo-card-body strong {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
 .repo-card-actions {
   position: absolute; top: 6px; right: 8px;
   display: flex; align-items: center; gap: 4px; z-index: 2;
 }
 .repo-card .go { margin-right: 22px; }
 .repo-vis {
-  width: fit-content;
-  margin-top: 4px;
+  flex: none;
   height: 18px;
   padding: 0 7px;
   font-size: 10.5px;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .applies { padding: 8px 12px; margin-bottom: 8px; }
 .applies-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

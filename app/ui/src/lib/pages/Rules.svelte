@@ -20,6 +20,8 @@
     tabs = [],
     onselect,
     embedded = false,
+    hubId = '',
+    onback,
     repoOptions = [],
     appliesPath = '',
     onapplies,
@@ -151,6 +153,11 @@
 {/snippet}
 
 {#if !embedded}
+  {#if hubId && onback}
+    <button type="button" class="btn ghost sm" style="margin-bottom:6px" onclick={onback}>
+      <Icon name="chevron-left" size={13} /> {hubId === 'prs' ? 'Pull requests' : 'Commits'}
+    </button>
+  {/if}
   <PageHead title={tab.label} icon={TAB_ICONS[tab.id]} info={ABOUT[tab.id]}>
     {#snippet actions()}
       <Toggle checked={enabled} onchange={(v) => (config.tabs[tab.id].enabled = v)} label={enabled ? 'On' : 'Off'} />

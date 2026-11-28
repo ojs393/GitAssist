@@ -58,11 +58,11 @@ export const MODES = [
   { id: 'fix', label: 'Fix', icon: 'wrench', title: 'Fix it automatically' },
 ];
 
-// Top-level header links. Groups open their first page; in-page tabs switch siblings.
+// Top-level header links. Commits/PRs open a hub overview; children open detail.
 export const NAV = [
   { id: 'overview', label: 'Overview', icon: 'shield' },
-  { id: 'commits', label: 'Commits', icon: 'commit', target: 'commit', children: ['commit', 'docs_commit', 'merge'] },
-  { id: 'prs', label: 'Pull requests', icon: 'pr', target: 'pr_create', children: ['pr_create', 'pr_update', 'pr_comment', 'review', 'issue'] },
+  { id: 'commits', label: 'Commits', icon: 'commit', children: ['commit', 'docs_commit', 'merge'] },
+  { id: 'prs', label: 'Pull requests', icon: 'pr', children: ['pr_create', 'pr_update', 'pr_comment', 'review', 'issue'] },
   { id: 'repogroup', label: 'Repos', icon: 'folder', target: 'repos', children: ['repos', 'branches', 'ignore'] },
   { id: 'activity', label: 'Activity', icon: 'activity' },
 ];
@@ -73,6 +73,17 @@ export const PAGES = {
   branches: { label: 'Branches', icon: 'branch' },
   ignore: { label: 'Ignore', icon: 'eye-off' },
 };
+
+export const RULES_HUBS = {
+  commits: { label: 'Commits', icon: 'commit', children: ['commit', 'docs_commit', 'merge'] },
+  prs: { label: 'Pull requests', icon: 'pr', children: ['pr_create', 'pr_update', 'pr_comment', 'review', 'issue'] },
+};
+
+export function hubForTab(tabId) {
+  if (RULES_HUBS.commits.children.includes(tabId)) return 'commits';
+  if (RULES_HUBS.prs.children.includes(tabId)) return 'prs';
+  return null;
+}
 
 export const TAB_ICONS = {
   commit: 'commit',

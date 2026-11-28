@@ -184,6 +184,11 @@ const handlers = {
     window.__lastPublish = { path, which };
     return { id: 'job-1', label: which, status: 'running' };
   },
+  job_start_fix_all: () => ({ id: 'job-fix', label: 'Fix all', status: 'queued' }),
+  job_start_apply: ({ id }) => ({ id: `job-apply-${id}`, label: `Apply ${id}`, status: 'queued' }),
+  jobs_list: () => [],
+  jobs_cancel: () => {},
+  jobs_resume: () => {},
 };
 
 window.__TAURI__ = {

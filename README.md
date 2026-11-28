@@ -38,6 +38,17 @@ on your computer for every repo and every agent that uses git or the GitHub CLI.
 
 Setup is one wizard. Defaults are sensible (mostly warn, not block). Dig into any rule when you need detail — live preview included.
 
+<p align="center">
+  <img src=".github/assets/overview.png" width="720" alt="Overview with 2×2 health tiles, destinations, and agents">
+</p>
+<p align="center">
+  <img src=".github/assets/commits-hub.png" width="230" alt="Commits hub overview">
+  &nbsp;
+  <img src=".github/assets/prs-hub.png" width="230" alt="Pull requests hub overview">
+  &nbsp;
+  <img src=".github/assets/repos.png" width="230" alt="Repos cards with icons and visibility">
+</p>
+
 ## Install
 
 | Platform | Download | Notes |
@@ -78,16 +89,18 @@ complete setup. Run it again any time from **Settings → Install**.
 
 | Tab | What it's for |
 |---|---|
-| **Overview** | Protection status, Pause/Start, health checks, agents, live runs, and a shortcut into each repo. |
-| **Commits** | Defaults for commit, docs, and merge messages (used by every project until you customize one). |
-| **Pull requests** | Defaults for PRs, comments, reviews, and issues. |
-| **Repos** | Every local repo, branches, and ignore lists. Open a repo for unpushed work, push targets, and per-project rule overrides. |
+| **Overview** | Protection status (2×2 health tiles), Pause/Start, destinations graph, agents with detail views, live runs. |
+| **Commits** | Overview of commit, docs, and merge setups. Open a card for the full editor, or **Set up** for a step-by-step wizard. |
+| **Pull requests** | Overview of PR, comment, review, and issue setups — same open / set-up pattern as Commits. |
+| **Repos** | Equal-size cards with app icons (org/profile fallback), visibility next to the name, branches, and ignore lists. |
 | **Activity** | What GitAssist fixed, warned, or blocked, with search. |
 | **Settings** | Identity, co-authors, safety, storage, and install. |
 
 The switch at the top right pauses or resumes all checks.
 
-Each rules page has its own inner tabs:
+**Commits** and **Pull requests** land on a hub of cards first. Click a card to open its detail page (with Back to the hub). **Set up** walks one setup at a time with defaults already filled; Save keeps your changes (auto-save still applies on the detail page).
+
+Each detail page has its own inner tabs:
 
 - **Quick**: one-click Short, Standard or Detailed presets, the most common switches, and a reset to defaults.
 - **Length**: title, whole message and body limits, line wrapping, and growth per update (PR updates only).
