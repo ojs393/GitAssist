@@ -7,6 +7,7 @@ const MIN_ROW_PITCH = 48;
 const ROW_CLEARANCE = NODE_R + 20;
 const MIN_TOP_Y = NODE_R + 8;
 
+/** Flat destinations above local (RepoDetail / legacy Overview). */
 export function layoutTopology({ width, height, destinations }) {
   const maxPerRow = Math.max(1, Math.floor((width - 80) / MIN_GAP));
   const n = destinations.length;
@@ -16,7 +17,6 @@ export function layoutTopology({ width, height, destinations }) {
   let localY = Math.min(height - 72, maxLocalY);
   const lastCenterMaxFor = (ly) => ly - LOCAL_R - ROW_CLEARANCE;
 
-  // Push local down when the canvas is too short for the preferred stack.
   while (lastCenterMaxFor(localY) < MIN_TOP_Y && localY < maxLocalY) {
     localY = Math.min(maxLocalY, localY + 8);
   }
@@ -35,7 +35,6 @@ export function layoutTopology({ width, height, destinations }) {
       topY = DEFAULT_TOP_Y;
       rowPitch = DEFAULT_ROW_PITCH;
     } else {
-      // Fit into [MIN_TOP_Y, lastCenterMax], shrinking pitch past MIN_ROW_PITCH if needed.
       const topAtMinPitch = lastCenterMax - (rowCount - 1) * MIN_ROW_PITCH;
       if (topAtMinPitch >= DEFAULT_TOP_Y) {
         topY = DEFAULT_TOP_Y;
@@ -45,8 +44,7 @@ export function layoutTopology({ width, height, destinations }) {
         rowPitch = MIN_ROW_PITCH;
       } else {
         topY = MIN_TOP_Y;
-        const avail = lastCenterMax - topY;
-        if (avail < 0 && localY < maxLocalY) {
+        if (lastCenterMax - topY < 0 && localY < maxLocalY) {
           localY = Math.min(maxLocalY, MIN_TOP_Y + LOCAL_R + ROW_CLEARANCE);
           lastCenterMax = lastCenterMaxFor(localY);
         }
@@ -66,12 +64,157 @@ export function layoutTopology({ width, height, destinations }) {
     const startX = width / 2 - rowWidth / 2;
     const x = startX + idx * MIN_GAP;
     const y = topY + row * rowPitch;
-    nodes.push({ ...d, x, y, r: NODE_R });
+    nodes.push({ ...d, x, y, r: NODE_R, kind: 'dest' });
     edges.push({
       id: d.id,
+      kind: 'dest',
       paused: !!d.paused,
-      d: `M ${local.x} ${local.y - LOCAL_R} C ${local.x} ${(local.y + y) / 2}, ${x} ${(local.y + y) / 2}, ${x} ${y + NODE_R}`,
+      interactive: true,
+      d: curve(local.x, local.y - LOCAL_R, x, y + NODE_R),
     });
   });
-  return { local, nodes, edges };
+  return { local, hubs: [], nodes, edges };
+}
+
+const REPO_R = 30;
+const HUB_R = 30;
+/** Space reserved under hub icon for the Public/Private label. */
+export const HUB_LABEL_H = 22;
+const MIN_REPO_GAP = 88;
+const MIN_REPO_ROW_PITCH = 100;
+const HUB_ABOVE_LOCAL = 48;
+
+export function hubForVisibility(visibility) {
+  if (visibility === 'public') return 'public';
+  return 'private';
+}
+
+/** Three-tier: repos → Public/Private hubs → This machine. */
+export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibility }) {
+  const publicRepos = [];
+  const privateRepos = [];
+  for (const r of repos ?? []) {
+    if (hubFor(r.visibility) === 'public') publicRepos.push(r);
+    else privateRepos.push(r);
+  }
+
+  const edgePad = Math.max(14, Math.min(22, width * 0.018));
+  const maxLocalY = height - LOCAL_R - 6;
+  let localY = Math.min(height - 40, maxLocalY);
+  const local = { x: width / 2, y: localY, r: LOCAL_R };
+
+  // Hubs close above This machine; leave room for labels under the icons.
+  const hubY = Math.max(HUB_R + HUB_LABEL_H + 36, localY - LOCAL_R - HUB_R - HUB_ABOVE_LOCAL - HUB_LABEL_H);
+  const mid = width / 2;
+  const leftShare = publicRepos.length + privateRepos.length === 0
+    ? 0.5
+    : Math.max(0.28, Math.min(0.72, publicRepos.length / Math.max(1, publicRepos.length + privateRepos.length)));
+  // Hub centers sit in the middle of each column band.
+  const leftBand = { x0: edgePad, x1: mid - 10 };
+  const rightBand = { x0: mid + 10, x1: width - edgePad };
+  const leftX = (leftBand.x0 + leftBand.x1) / 2;
+  const rightX = (rightBand.x0 + rightBand.x1) / 2;
+  void leftShare;
+
+  const hubs = [
+    {
+      id: 'hub-public',
+      kind: 'hub',
+      visibility: 'public',
+      label: 'Public',
+      x: leftX,
+      y: hubY,
+      r: HUB_R,
+      labelH: HUB_LABEL_H,
+    },
+    {
+      id: 'hub-private',
+      kind: 'hub',
+      visibility: 'private',
+      label: 'Private',
+      x: rightX,
+      y: hubY,
+      r: HUB_R,
+      labelH: HUB_LABEL_H,
+    },
+  ];
+
+  const hubByVis = { public: hubs[0], private: hubs[1] };
+  // Repos sit above hubs; keep clear of hub icons (labels are under hubs).
+  const maxRepoBottom = hubY - HUB_R - REPO_R - 28;
+
+  function placeColumn(list, band) {
+    const nodes = [];
+    if (!list.length) return nodes;
+    const inner = Math.max(80, band.x1 - band.x0);
+    const maxPerRow = Math.max(1, Math.floor(inner / MIN_REPO_GAP));
+    const rowCount = Math.ceil(list.length / maxPerRow);
+    const topMin = REPO_R + 10;
+    let pitch = MIN_REPO_ROW_PITCH;
+    let topY = topMin;
+    if (rowCount > 1) {
+      const natural = topMin + (rowCount - 1) * MIN_REPO_ROW_PITCH;
+      if (natural <= maxRepoBottom) {
+        pitch = (maxRepoBottom - topMin) / (rowCount - 1);
+        topY = topMin;
+      } else {
+        pitch = Math.max(78, (maxRepoBottom - topMin) / (rowCount - 1));
+        topY = Math.max(topMin, maxRepoBottom - (rowCount - 1) * pitch);
+      }
+    } else {
+      topY = Math.max(topMin, Math.min(maxRepoBottom, topMin + (maxRepoBottom - topMin) * 0.35));
+    }
+
+    list.forEach((repo, i) => {
+      const row = Math.floor(i / maxPerRow);
+      const idx = i % maxPerRow;
+      const count = Math.min(maxPerRow, list.length - row * maxPerRow);
+      // Spread across the full band — no big empty side gutters.
+      const gap = count > 1 ? (inner - REPO_R * 2) / (count - 1) : 0;
+      const startX = band.x0 + REPO_R;
+      const x = count === 1 ? (band.x0 + band.x1) / 2 : startX + idx * gap;
+      const y = topY + row * pitch;
+      nodes.push({ ...repo, x, y, r: REPO_R, kind: 'repo' });
+    });
+    return nodes;
+  }
+
+  const nodes = [
+    ...placeColumn(publicRepos, leftBand).map((n) => ({ ...n, hubId: 'hub-public' })),
+    ...placeColumn(privateRepos, rightBand).map((n) => ({ ...n, hubId: 'hub-private' })),
+  ];
+
+  const edges = [];
+  for (const hub of hubs) {
+    // End at the bottom of the hub label so the stroke never crosses "Public"/"Private".
+    const hubBottom = hub.y + hub.r + hub.labelH;
+    edges.push({
+      id: `local-${hub.id}`,
+      kind: 'hub',
+      paused: false,
+      interactive: false,
+      d: curve(local.x, local.y - LOCAL_R, hub.x, hubBottom),
+    });
+  }
+  nodes.forEach((node, i) => {
+    const hub =
+      hubByVis[node.visibility === 'public' ? 'public' : 'private'] ??
+      hubs.find((h) => h.id === node.hubId);
+    if (!hub) return;
+    edges.push({
+      id: node.id,
+      kind: 'repo',
+      paused: !!node.paused,
+      interactive: false,
+      d: curve(hub.x, hub.y - hub.r, node.x, node.y + node.r),
+      i,
+    });
+  });
+
+  return { local, hubs, nodes, edges };
+}
+
+function curve(x1, y1, x2, y2) {
+  const mid = (y1 + y2) / 2;
+  return `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`;
 }

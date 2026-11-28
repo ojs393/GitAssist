@@ -48,6 +48,8 @@ fn show_now(app: &AppHandle, section: Option<&str>) {
         .center()
         .focused(true)
         .visible(true)
+        // Match the light Destinations palette even when macOS is in dark mode.
+        .theme(Some(tauri::Theme::Light))
         .build();
     if let Ok(w) = built {
         let _ = w.set_focus();

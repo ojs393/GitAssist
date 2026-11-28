@@ -12,11 +12,13 @@
   import AddDestination from '../topology/AddDestination.svelte';
   import { encodeDestinationId } from '../topology/destinationId.js';
   import { enqueueTargetsWriteForRepo } from '../topology/targetsWriteQueue.js';
+  import { isDestinationsGraphRepo, dedupeGraphRepos, takeRecentGraphRepos } from '../topology/graphRepos.js';
 
   let { config = $bindable(), onnavigate } = $props();
   let report = $state(null);
   let repoList = $state([]);
   let destNodes = $state([]);
+  let graphRepos = $state([]);
   let error = $state('');
   let topoError = $state('');
   let checkedAt = $state(null);
@@ -43,13 +45,25 @@
     return undefined;
   }
 
+  function mineRepos(repos) {
+    const user = config?.ignore?.github_user || '';
+    return takeRecentGraphRepos(
+      dedupeGraphRepos((repos ?? []).filter((r) => isDestinationsGraphRepo(r, user))),
+      15,
+    );
+  }
+
   async function loadDestinations(repos) {
     const gen = ++loadGen;
     const seenPause = pauseGen;
-    const paths = (repos ?? []).map((r) => r.path).filter(Boolean);
+    const graphable = mineRepos(repos);
+    // Only probe targets/sync for repos that belong on the graph — avoids
+    // macOS permission prompts inside Downloads/Cemu dependency trees.
+    const paths = graphable.map((r) => r.path).filter(Boolean);
     if (!paths.length) {
       destNodes = [];
       topoError = '';
+      rebuildGraphRepos(graphable, []);
       return;
     }
     let rows = [];
@@ -60,6 +74,7 @@
     } catch (e) {
       if (gen !== loadGen) return;
       topoError = message(e);
+      rebuildGraphRepos(graphable, destNodes);
       return;
     }
     const prevById = new Map(destNodes.map((n) => [n.id, n]));
@@ -87,7 +102,31 @@
           remote: t.remote_name || '',
         };
       });
-    void fillSync(gen, repos, destNodes);
+    void fillSync(gen, graphable, destNodes);
+    rebuildGraphRepos(graphable, destNodes);
+  }
+
+  function rebuildGraphRepos(repos, nodes) {
+    const pausedByPath = new Map();
+    for (const n of nodes ?? []) {
+      if (!n.repoPath) continue;
+      if (n.paused) pausedByPath.set(n.repoPath, true);
+      else if (!pausedByPath.has(n.repoPath)) pausedByPath.set(n.repoPath, false);
+    }
+    const list = mineRepos(repos);
+    graphRepos = list.map((r) => ({
+      id: `repo:${r.path}`,
+      label: r.name || name(r.path),
+      path: r.path,
+      visibility: r.visibility === 'public' || r.visibility === 'private' ? r.visibility : 'unknown',
+      avatarLogin: r.avatar_login || (r.slug ? String(r.slug).split('/')[0] : '') || '',
+      appIcon: r.app_icon || '',
+      owner: r.owner || 'unknown',
+      slug: r.slug || '',
+      paused: !!pausedByPath.get(r.path),
+      ahead: undefined,
+      behind: undefined,
+    }));
   }
 
   async function fillSync(gen, repos, nodes) {
@@ -140,6 +179,7 @@
         wizard = true;
       }
       await loadDestinations(repoList);
+      if (!repoList.length) graphRepos = [];
     } catch (e) {
       error = message(e);
     }
@@ -224,6 +264,7 @@
     const nextPaused = !node.paused;
     inflightPause.add(id);
     destNodes = destNodes.map((n) => (n.id === id ? { ...n, paused: nextPaused } : n));
+    rebuildGraphRepos(repoList, destNodes);
     try {
       await enqueueTargetsWriteForRepo({ path, key: node.repoKey }, async () => {
         const doc = await api.targetsGet(path);
@@ -238,8 +279,10 @@
       });
       pauseGen += 1;
       destNodes = destNodes.map((n) => (n.id === id ? { ...n, paused: nextPaused } : n));
+      rebuildGraphRepos(repoList, destNodes);
     } catch (e) {
       destNodes = destNodes.map((n) => (n.id === id && n.paused === nextPaused ? { ...n, paused: !nextPaused } : n));
+      rebuildGraphRepos(repoList, destNodes);
       error = message(e);
     } finally {
       inflightPause.delete(id);
@@ -361,16 +404,21 @@
       <p class="muted small topo-hint">No repos yet. Commit somewhere or open Repos to find them.</p>
     {:else if !destNodes.length}
       <p class="muted small topo-hint">
-        No destinations yet.
+        {graphRepos.length} repos on the graph.
         <button type="button" class="link-text" onclick={startAdd}>Add</button>
-        from a git remote to publish to.
+        a publish destination from a git remote when you need one.
       </p>
     {/if}
-    <div class="topo-canvas">
+    <div class="topo-canvas" class:tall={graphRepos.length > 8}>
       <TopologyGraph
+        mode="repos"
+        repos={graphRepos}
         destinations={destNodes}
         onlocalclick={() => onnavigate('local')}
-        onnodeclick={(id) => onnavigate('destination/' + id)}
+        onnodeclick={(_id, node) => {
+          if (node?.path) onnavigate('repos', { repo: node.path, tab: 'work' });
+        }}
+        onhubclick={(vis) => onnavigate('repos')}
         onedgepause={togglePause}
       />
     </div>
@@ -443,8 +491,13 @@
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(420px, 58vh, 640px);
-    min-height: 420px;
+    height: clamp(400px, 56vh, 700px);
+    min-height: 400px;
+    margin: 0 -4px;
+  }
+  .topo-canvas.tall {
+    height: clamp(480px, 68vh, 860px);
+    min-height: 480px;
   }
   .runs-strip {
     padding: 0;

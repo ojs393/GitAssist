@@ -1,14 +1,22 @@
 <script>
-  import { layoutTopology } from './layout.js';
+  import { layoutTopology, layoutRepoTopology } from './layout.js';
+  import { assignRepoHub } from './assignRepoHub.js';
   import EdgePausePopup from './EdgePausePopup.svelte';
   import Icon from '../ui/Icon.svelte';
+  import RepoAvatar from '../ui/RepoAvatar.svelte';
 
-  /** destinations: { id, label, paused, ahead?, behind?, visibility? }[] */
+  /**
+   * mode 'destinations': destinations[] → flat graph (RepoDetail)
+   * mode 'repos': repos[] → This machine → Public/Private → repos (Overview)
+   */
   let {
+    mode = 'destinations',
     destinations = [],
+    repos = [],
     localLabel = 'This machine',
     onlocalclick,
     onnodeclick,
+    onhubclick,
     onedgepause,
   } = $props();
 
@@ -20,8 +28,14 @@
   /** @type {HTMLElement | SVGElement | null} */
   let popupReturnFocus = null;
 
-  const layout = $derived(layoutTopology({ width, height, destinations }));
-  const popupDest = $derived(popup ? destinations.find((d) => d.id === popup.id) : null);
+  const layout = $derived(
+    mode === 'repos'
+      ? layoutRepoTopology({ width, height, repos, hubFor: assignRepoHub })
+      : layoutTopology({ width, height, destinations }),
+  );
+  const popupDest = $derived(
+    popup ? destinations.find((d) => d.id === popup.id) : null,
+  );
 
   function closePopup() {
     popup = null;
@@ -62,7 +76,7 @@
   }
 
   function nodeName(node) {
-    const bits = [node.label || 'Destination'];
+    const bits = [node.label || (node.kind === 'hub' ? 'Hub' : 'Destination')];
     if (node.visibility === 'private') bits.push('private');
     else if (node.visibility === 'public') bits.push('public');
     if (node.paused) bits.push('paused');
@@ -71,8 +85,13 @@
     return bits.join(', ');
   }
 
+  function iconSize(r) {
+    // Match the old bordered diameter (face was 2r).
+    return Math.round(r * 2);
+  }
+
   function openEdge(edge, node, event) {
-    if (!root) return;
+    if (!edge.interactive || !root) return;
     const rect = root.getBoundingClientRect();
     const pointer = event && (event.clientX || event.clientY);
     const rawX = pointer ? event.clientX - rect.left : (layout.local.x + (node?.x ?? layout.local.x)) / 2;
@@ -88,6 +107,7 @@
   }
 
   function onEdgeKey(event, edge, node) {
+    if (!edge.interactive) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     openEdge(edge, node, event);
@@ -100,12 +120,18 @@
     closePopup();
   }
 
+  function edgeNode(edge) {
+    if (edge.kind === 'dest' || edge.kind === 'repo') {
+      return layout.nodes.find((n) => n.id === edge.id) ?? null;
+    }
+    return layout.hubs.find((h) => edge.id.endsWith(h.id)) ?? null;
+  }
+
   $effect(() => {
     const el = root;
     if (!el) return;
     let prevW = 0;
     let prevH = 0;
-    // Don't read width/height here — that resubscribes the effect and fights the observer.
     const apply = (w, h) => {
       const nextW = Math.round(w);
       const nextH = Math.round(h);
@@ -131,7 +157,7 @@
   });
 </script>
 
-<div class="topology" bind:this={root} role="group" aria-label="Destinations">
+<div class="topology" class:repos={mode === 'repos'} bind:this={root} role="group" aria-label="Destinations">
   {#if width > 0 && height > 0}
     <button
       type="button"
@@ -142,31 +168,66 @@
     >
       <span class="topo-rise">
         <span class="topo-node-face" style="width: {layout.local.r * 2}px; height: {layout.local.r * 2}px">
-          <Icon name="layout" size={18} stroke={1.6} />
+          <Icon name="layout" size={iconSize(layout.local.r)} stroke={1.5} />
         </span>
         <span class="topo-label below" title={localLabel}>{localLabel}</span>
       </span>
     </button>
 
+    {#each layout.hubs as hub, i (hub.id)}
+      {@const vis = visibilityIcon(hub.visibility)}
+      <button
+        type="button"
+        class="topo-node hub"
+        class:public={hub.visibility === 'public'}
+        class:private={hub.visibility === 'private'}
+        style="left: {hub.x}px; top: {hub.y}px; --i: {i}"
+        aria-label={hub.label}
+        title={hub.label}
+        onclick={() => onhubclick?.(hub.visibility)}
+      >
+        <span class="topo-rise">
+          <span class="topo-node-face" style="width: {hub.r * 2}px; height: {hub.r * 2}px">
+            <Icon name={vis || 'folder'} size={iconSize(hub.r)} stroke={1.5} />
+          </span>
+          <span class="topo-label below" title={hub.label}>{hub.label}</span>
+        </span>
+      </button>
+    {/each}
+
     {#each layout.nodes as node, i (node.id)}
       {@const vis = visibilityIcon(node.visibility)}
       {@const sync = syncText(node)}
+      {@const isRepo = node.kind === 'repo'}
       <button
         type="button"
         class="topo-node dest"
+        class:repo={isRepo}
         class:paused={node.paused}
         style="left: {node.x}px; top: {node.y}px; --i: {i}"
         aria-label={nodeName(node)}
         title={node.label}
-        onclick={() => onnodeclick?.(node.id)}
+        onclick={() => onnodeclick?.(node.id, node)}
       >
         <span class="topo-rise">
           <span class="topo-node-face" style="width: {node.r * 2}px; height: {node.r * 2}px">
-            <Icon name="folder" size={15} stroke={1.6} />
+            {#if isRepo}
+              <span class="topo-avatar">
+                <RepoAvatar
+                  login={node.avatarLogin || ''}
+                  owner={node.owner || 'unknown'}
+                  src={node.appIcon || ''}
+                  round={true}
+                  size={iconSize(node.r)}
+                />
+              </span>
+            {:else}
+              <Icon name="folder" size={iconSize(node.r)} stroke={1.5} />
+            {/if}
             {#if node.paused}
               <span class="topo-badge pause" title="Paused"><Icon name="pause" size={10} stroke={2.2} /></span>
             {/if}
-            {#if vis}
+            {#if vis && !isRepo}
               <span class="topo-badge vis" title={node.visibility === 'private' ? 'Private' : 'Public'}>
                 <Icon name={vis} size={10} stroke={2} />
               </span>
@@ -180,30 +241,33 @@
 
     <svg class="topology-svg" width={width} height={height} viewBox="0 0 {width} {height}">
       {#each layout.edges as edge, i (edge.id)}
-        {@const node = layout.nodes[i]}
+        {@const node = edgeNode(edge)}
         <g
           class="topo-edge"
           class:flow={!edge.paused}
           class:dashed={edge.paused}
           class:hot={popup?.id === edge.id}
-          style="--i: {i}"
+          class:passive={!edge.interactive}
+          style="--i: {edge.i ?? i}"
         >
           <path class="topo-edge-line" pathLength="1" d={edge.d} />
           {#if !edge.paused}
             <path class="topo-edge-flow" pathLength="1" d={edge.d} />
           {/if}
-          <path
-            class="topo-edge-hit"
-            d={edge.d}
-            role="button"
-            tabindex="0"
-            aria-label="{node?.label ?? 'Destination'}: {edge.paused ? 'Resume commits to this repo' : 'Pause commits to this repo'}"
-            aria-expanded={popup?.id === edge.id}
-            onclick={(e) => openEdge(edge, node, e)}
-            onkeydown={(e) => onEdgeKey(e, edge, node)}
-          >
-            <title>{edge.paused ? 'Resume commits to this repo' : 'Pause commits to this repo'}</title>
-          </path>
+          {#if edge.interactive}
+            <path
+              class="topo-edge-hit"
+              d={edge.d}
+              role="button"
+              tabindex="0"
+              aria-label="{node?.label ?? 'Destination'}: {edge.paused ? 'Resume commits to this repo' : 'Pause commits to this repo'}"
+              aria-expanded={popup?.id === edge.id}
+              onclick={(e) => openEdge(edge, node, e)}
+              onkeydown={(e) => onEdgeKey(e, edge, node)}
+            >
+              <title>{edge.paused ? 'Resume commits to this repo' : 'Pause commits to this repo'}</title>
+            </path>
+          {/if}
         </g>
       {/each}
     </svg>

@@ -1,4 +1,5 @@
 pub mod adapters;
+pub mod app_icons;
 pub mod autostart;
 pub mod backup;
 pub mod blocks;

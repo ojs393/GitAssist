@@ -3,11 +3,13 @@
   import Icon from '../ui/Icon.svelte';
   import Info from '../ui/Info.svelte';
   import ActionButton from '../ui/ActionButton.svelte';
+  import RepoAvatar from '../ui/RepoAvatar.svelte';
   import Rules from './Rules.svelte';
   import TopologyGraph from '../topology/TopologyGraph.svelte';
   import AddDestination from '../topology/AddDestination.svelte';
   import { encodeDestinationId } from '../topology/destinationId.js';
   import { enqueueTargetsWriteForRepo } from '../topology/targetsWriteQueue.js';
+  import { relativeTime } from '../diff.js';
 
   let { repo, onback, onnavigate, initialTab = 'work', globalConfig = $bindable(), tabs = [] } = $props();
 
@@ -233,15 +235,25 @@
   const tabById = (id) => tabs.find((t) => t.id === id);
   const openWork = $derived(work && (work.ahead > 0 || work.dirty > 0 || work.staged > 0));
   const canPush = $derived(!!(openWork || (work?.ahead > 0)));
+  const accountLogin = $derived(repo.avatar_login || (repo.slug ? String(repo.slug).split('/')[0] : '') || '');
+  const visLabel = $derived(
+    repo.visibility === 'public' ? 'Public' : repo.visibility === 'private' ? 'Private' : 'Unknown',
+  );
+  const ownerLabel = $derived(
+    repo.owner === 'personal' ? 'Personal' : repo.owner === 'organization' ? 'Organization' : 'Local',
+  );
 </script>
 
 <header class="page-head">
   <div class="page-title">
     <button type="button" class="icon-btn" aria-label="Back" onclick={onback}><Icon name="chevron-left" size={18} /></button>
-    <span class="page-icon"><Icon name="folder" size={18} /></span>
+    <RepoAvatar login={accountLogin} owner={repo.owner || 'unknown'} size={28} />
     <h1>{repo.name}</h1>
     <Info>
       <p>Destinations for this working copy, and per-repo rule overrides. Global Commits/PR pages set defaults for every project.</p>
+      {#if repo.slug}<p class="mono small break">{repo.host || 'github.com'}/{repo.slug}</p>{/if}
+      <p class="small">{ownerLabel} · {visLabel}</p>
+      <p class="mono small break">{repo.path}</p>
     </Info>
   </div>
   <div class="page-actions">
@@ -268,19 +280,44 @@
 {#if loading}
   <div class="loading"><span class="spinner"></span></div>
 {:else if panel === 'work'}
-  <div class="work-strip">
-    <span class="mono small muted-2 break">{repo.path}</span>
-    <span class="grow"></span>
-    <span class="muted small">
-      {work?.branch || repo.branch || '—'}
-      {#if work?.ahead} · {work.ahead} ahead{/if}
-      {#if work?.dirty} · {work.dirty} dirty{/if}
-      {#if !openWork && !(work?.ahead > 0)} · clean{/if}
-    </span>
-    <button type="button" class="btn ghost sm" onclick={() => onnavigate?.('local')}>
-      Local <span class="go"><Icon name="chevron-right" size={12} /></span>
-    </button>
-  </div>
+  <section class="sheet repo-account" aria-label="Repository">
+    <div class="repo-account-main">
+      <RepoAvatar login={accountLogin} owner={repo.owner || 'unknown'} size={40} />
+      <div class="repo-account-text">
+        <strong>{repo.slug || repo.name}</strong>
+        <span class="muted small">{ownerLabel} · {visLabel}{#if accountLogin} · @{accountLogin}{/if}</span>
+        <span class="mono small muted-2 break">{repo.path}</span>
+      </div>
+    </div>
+    <dl class="repo-meta">
+      <div><dt>Branch</dt><dd>{work?.branch || repo.branch || '—'}</dd></div>
+      <div><dt>Working tree</dt><dd>
+        {#if work?.ahead}{work.ahead} ahead{/if}
+        {#if work?.behind}{work?.ahead ? ' · ' : ''}{work.behind} behind{/if}
+        {#if work?.dirty}{(work?.ahead || work?.behind) ? ' · ' : ''}{work.dirty} dirty{/if}
+        {#if work?.staged}{(work?.ahead || work?.behind || work?.dirty) ? ' · ' : ''}{work.staged} staged{/if}
+        {#if !openWork && !(work?.ahead > 0) && !(work?.behind > 0)}Clean{/if}
+      </dd></div>
+      <div><dt>Last commit</dt><dd>{repo.last_commit ? relativeTime(repo.last_commit) : '—'}</dd></div>
+      <div><dt>Last push</dt><dd>{repo.last_push ? `${relativeTime(repo.last_push)}${repo.last_push_remote ? ` · ${repo.last_push_remote}` : ''}` : '—'}</dd></div>
+    </dl>
+    {#if repo.remotes?.length}
+      <ul class="repo-remotes">
+        {#each repo.remotes as rem}
+          <li class="mono small break"><span class="muted">{rem.name}</span> {rem.url}</li>
+        {/each}
+      </ul>
+    {/if}
+    <div class="work-strip tight">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost sm" onclick={() => (panel = 'commit')}>
+        Commits <span class="go"><Icon name="chevron-right" size={12} /></span>
+      </button>
+      <button type="button" class="btn ghost sm" onclick={() => onnavigate?.('local')}>
+        Local <span class="go"><Icon name="chevron-right" size={12} /></span>
+      </button>
+    </div>
+  </section>
 
   <section class="sheet topo-stage" aria-label="Destinations">
     {#if !destNodes.length}
@@ -335,6 +372,19 @@
 />
 
 <style>
+  .repo-account { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+  .repo-account-main { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+  .repo-account-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .repo-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px 14px;
+    margin: 0;
+  }
+  .repo-meta div { min-width: 0; }
+  .repo-meta dt { margin: 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-2); font-weight: 650; }
+  .repo-meta dd { margin: 2px 0 0; font-size: 12.5px; color: var(--fg); }
+  .repo-remotes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
   .work-strip {
     display: flex;
     align-items: center;
@@ -342,12 +392,13 @@
     margin: 0 0 10px;
     flex-wrap: wrap;
   }
+  .work-strip.tight { margin: 0; }
   .topo-stage { display: flex; flex-direction: column; gap: 6px; }
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(420px, 58vh, 640px);
-    min-height: 420px;
+    height: clamp(360px, 48vh, 560px);
+    min-height: 360px;
   }
   .push-out { white-space: pre-wrap; margin-top: 12px; color: var(--fg-2); }
   .banner { margin: 0 0 10px; }

@@ -385,6 +385,8 @@ pub struct RepoView {
     slug: Option<String>,
     /// GitHub login for avatar (`https://github.com/{login}.png`), if host is github.com.
     avatar_login: Option<String>,
+    /// Local `.app` / project icon as a data URL when discovered.
+    app_icon: Option<String>,
     owner: gitassist_core::scope::Owner,
     visibility: Visibility,
     connected: bool,
@@ -418,14 +420,18 @@ fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
                     None
                 }
             });
+            let repo_path = Path::new(&record.path);
+            let app_icon =
+                gitassist_setup::app_icons::icon_data_url(paths, &env.home, repo_path);
             RepoView {
-                name: Path::new(&record.path)
+                name: repo_path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default(),
                 host: primary.as_ref().map(|r| r.host.clone()),
                 slug: primary.as_ref().map(|r| r.slug()),
                 avatar_login,
+                app_icon,
                 owner: scope.owner,
                 visibility: scope.visibility,
                 connected,
@@ -446,6 +452,8 @@ fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
 pub async fn repos_list() -> CmdResult<Vec<RepoView>> {
     blocking(|| {
         let (paths, env) = ctx()?;
+        // Fresh icon scan when the list loads (startup / Overview refresh).
+        let _ = gitassist_setup::app_icons::refresh_all(&paths, &env.home);
         Ok(repo_views(&paths, &env))
     })
     .await

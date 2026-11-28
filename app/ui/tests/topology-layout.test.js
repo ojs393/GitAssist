@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutTopology } from '../src/lib/topology/layout.js';
+import { layoutTopology, layoutRepoTopology, hubForVisibility } from '../src/lib/topology/layout.js';
+import { assignRepoHub } from '../src/lib/topology/assignRepoHub.js';
 
 test('one destination centers above local', () => {
   const L = layoutTopology({
@@ -37,4 +38,35 @@ test('very short viewport keeps destinations above local', () => {
   const localTop = L.local.y - L.local.r;
   assert.ok(lastBottom <= localTop - 8, `lastBottom=${lastBottom} localTop=${localTop}`);
   assert.ok(L.local.y + L.local.r <= 300 + 0.01);
+});
+
+test('repo topology puts Public/Private between repos and local', () => {
+  const repos = [
+    { id: 'p1', label: 'pub-a', visibility: 'public' },
+    { id: 'p2', label: 'pub-b', visibility: 'public' },
+    { id: 'v1', label: 'priv-a', visibility: 'private' },
+    { id: 'v2', label: 'priv-b', visibility: 'private' },
+  ];
+  const L = layoutRepoTopology({ width: 900, height: 640, repos });
+  assert.equal(L.hubs.length, 2);
+  assert.equal(L.nodes.length, 4);
+  const pubHub = L.hubs.find((h) => h.visibility === 'public');
+  const privHub = L.hubs.find((h) => h.visibility === 'private');
+  assert.ok(pubHub && privHub);
+  assert.ok(pubHub.y < L.local.y);
+  assert.ok(privHub.y < L.local.y);
+  for (const n of L.nodes) {
+    assert.ok(n.y < pubHub.y, `repo ${n.id} should sit above hubs`);
+  }
+  // local → hubs + hub → each repo
+  assert.equal(L.edges.length, 2 + 4);
+  assert.ok(L.edges.every((e) => typeof e.d === 'string' && e.d.startsWith('M ')));
+  // Local→hub edges end below the hub label, not through the glyph.
+  const localEdge = L.edges.find((e) => e.id === 'local-hub-public');
+  assert.ok(localEdge.d.includes(String(Math.round(pubHub.y + pubHub.r + pubHub.labelH))) || localEdge.d.includes(String(pubHub.y + pubHub.r + pubHub.labelH)));
+});
+
+test('assignRepoHub matches layout hubForVisibility for public/private', () => {
+  assert.equal(assignRepoHub('public'), hubForVisibility('public'));
+  assert.equal(assignRepoHub('private'), hubForVisibility('private'));
 });

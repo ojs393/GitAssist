@@ -1,24 +1,50 @@
 <script>
   import Icon from './Icon.svelte';
 
-  let { login = '', owner = 'unknown', size = 28 } = $props();
-  let failed = $state(false);
+  /**
+   * Cascade: local app icon → GitHub user/org profile → glyph.
+   */
+  let { login = '', owner = 'unknown', size = 28, src: appSrc = '', round = false } = $props();
+  /** @type {'app' | 'github' | 'glyph'} */
+  let stage = $state('glyph');
 
-  const src = $derived(
-    login && !failed ? `https://github.com/${encodeURIComponent(login)}.png?size=${size * 2}` : '',
+  const githubSrc = $derived(
+    login ? `https://github.com/${encodeURIComponent(login)}.png?size=${Math.max(64, size * 2)}` : '',
   );
-  const glyph = $derived(owner === 'organization' ? 'building' : owner === 'personal' ? 'user' : 'folder');
 
   $effect(() => {
+    appSrc;
     login;
-    failed = false;
+    if (appSrc) stage = 'app';
+    else if (githubSrc) stage = 'github';
+    else stage = 'glyph';
   });
+
+  const activeSrc = $derived(stage === 'app' ? appSrc : stage === 'github' ? githubSrc : '');
+
+  function onError() {
+    if (stage === 'app' && githubSrc) {
+      stage = 'github';
+      return;
+    }
+    stage = 'glyph';
+  }
+
+  const glyph = $derived(owner === 'organization' ? 'building' : owner === 'personal' ? 'user' : 'folder');
 </script>
 
-{#if src}
-  <img class="repo-avatar" src={src} alt="" width={size} height={size} onerror={() => (failed = true)} />
+{#if activeSrc}
+  <img
+    class="repo-avatar"
+    class:round
+    src={activeSrc}
+    alt=""
+    width={size}
+    height={size}
+    onerror={onError}
+  />
 {:else}
-  <span class="repo-avatar fallback" style="width:{size}px;height:{size}px">
+  <span class="repo-avatar fallback" class:round style="width:{size}px;height:{size}px">
     <Icon name={glyph} size={Math.round(size * 0.5)} />
   </span>
 {/if}
@@ -29,6 +55,9 @@
     flex: none;
     object-fit: cover;
     background: var(--panel-3);
+  }
+  .repo-avatar.round {
+    border-radius: 50%;
   }
   .fallback {
     display: grid;

@@ -105,7 +105,8 @@ pub fn touch(paths: &Paths, update: impl FnOnce(&mut RepoRecord)) {
     save(paths, &map);
 }
 
-/// Drops repos whose folder no longer exists (only checked outside folders macOS guards).
+/// Drops repos whose folder no longer exists (only checked outside folders macOS guards),
+/// plus temp clones and nested dependency checkouts that should never pollute Destinations.
 pub fn prune(
     map: &mut BTreeMap<String, RepoRecord>,
     home: &Path,
@@ -113,6 +114,20 @@ pub fn prune(
 ) {
     map.retain(|path, _| {
         let p = Path::new(path);
+        if is_noise_path(path) {
+            return false;
+        }
         protected(p, home) || p.join(".git").exists()
     });
+}
+
+fn is_noise_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.contains("/dependencies/")
+        || lower.contains("/.worktrees/")
+        || lower.contains("/node_modules/")
+        || lower.contains("/vendor/")
+        || lower.contains("/var/folders/")
+        || lower.contains("/tmp/")
+        || lower.contains("/t/.tmp")
 }
