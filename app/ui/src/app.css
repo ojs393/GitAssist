@@ -521,9 +521,261 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   .hero { flex-wrap: wrap; gap: 8px; }
   .hero h1 { font-size: 18px; }
   .hero p { font-size: 12px; }
-  .status-bar { gap: 4px; padding: 4px; }
+  .status-bar { gap: 4px; padding: 4px; grid-template-columns: 1fr; }
   .status-label { font-size: 10.5px; }
-  .status-controls { gap: 4px; }
+  .status-controls { gap: 4px; width: 100%; justify-content: flex-end; }
+  .status-cell {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .status-controls .action,
+  .status-controls .btn:not(.icon-btn) {
+    width: 100%;
+  }
+  .status-controls .action { flex: 1 1 100%; }
+
+  /* Primary actions stretch — Agents Sync/Apply/Remove and the rest of the app */
+  .hero-actions {
+    width: 100%;
+    flex: 1 1 100%;
+    justify-content: stretch;
+  }
+  .hero-actions .action {
+    flex: 1 1 auto;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .hero-actions .btn:not(.icon-btn),
+  .hero-actions .action .btn {
+    width: 100%;
+  }
+  .hero-actions .icon-btn {
+    flex: none;
+  }
+
+  .page-head {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .page-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .page-actions .action,
+  .page-actions > .btn {
+    flex: 1 1 100%;
+    align-items: stretch;
+  }
+  .page-actions .action .btn,
+  .page-actions > .btn {
+    width: 100%;
+  }
+
+  .sheet-head {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .sheet-head-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sheet-head-actions .action,
+  .sheet-head-actions > .btn {
+    flex: 1 1 100%;
+    align-items: stretch;
+  }
+  .sheet-head-actions .action .btn,
+  .sheet-head-actions > .btn {
+    width: 100%;
+  }
+
+  .agents-sync {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  .agents-sync .action {
+    display: block;
+    width: 100%;
+    align-items: stretch;
+  }
+  .agents-sync .action .btn {
+    width: 100%;
+  }
+
+  .agent-row,
+  .agent-rows.compact .agent-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
+    grid-template-areas:
+      "glyph name info"
+      "action action action";
+    align-items: center;
+    gap: 6px 8px;
+    padding: 8px 2px;
+    white-space: normal;
+    min-height: 0;
+  }
+  .agent-glyph { grid-area: glyph; }
+  .agent-name { grid-area: name; white-space: nowrap; }
+  .info-slot { grid-area: info; }
+  .agent-row > .pill { display: none; }
+  .agent-action {
+    grid-area: action;
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .agent-action .action {
+    flex: 1 1 auto;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .agent-action .action .btn {
+    width: 100%;
+  }
+  .agent-action .icon-btn {
+    flex: none;
+    align-self: center;
+  }
+  .agent-action > .muted-2 {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 7px 8px;
+    border-radius: 7px;
+    background: var(--panel-2);
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .toolbar .search {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+  .toolbar .seg {
+    width: 100%;
+    display: flex;
+  }
+  .toolbar .seg > button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .limit {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .limit .action,
+  .limit > .btn {
+    flex: 1 1 100%;
+  }
+  .limit .action .btn {
+    width: 100%;
+  }
+  .row-end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .row-end .action,
+  .row-end > .btn {
+    flex: 1 1 100%;
+  }
+  .row-end .action .btn,
+  .row-end > .btn {
+    width: 100%;
+  }
+
+  .row > .action,
+  .row > .btn {
+    flex: 1 1 100%;
+  }
+  .row > .action .btn,
+  .row > .btn {
+    width: 100%;
+  }
+
+  .modal-foot {
+    flex-wrap: wrap;
+  }
+  .modal-foot .action,
+  .modal-foot > .btn {
+    flex: 1 1 calc(50% - 6px);
+    align-items: stretch;
+  }
+  .modal-foot .action .btn,
+  .modal-foot > .btn {
+    width: 100%;
+  }
+
+  .applies-row .action,
+  .applies-row > .btn {
+    flex: 1 1 100%;
+  }
+  .applies-row .action .btn,
+  .applies-row > .btn {
+    width: 100%;
+  }
+
+  .repo-card-actions {
+    position: static;
+    width: 100%;
+    padding: 0 0 8px;
+    justify-content: stretch;
+  }
+  .repo-card-actions .action {
+    flex: 1 1 auto;
+    align-items: stretch;
+  }
+  .repo-card-actions .action .btn {
+    width: 100%;
+  }
+  .repo-card .go { margin-right: 0; }
+
+  .agent-detail-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .agent-detail-actions .action,
+  .agent-detail-actions .btn {
+    width: 100%;
+  }
+  .agent-detail-actions .action .btn {
+    width: 100%;
+  }
+
+  .action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .action-bar > .action,
+  .action-bar > .btn {
+    flex: 1 1 calc(50% - 6px);
+    min-width: calc(50% - 6px);
+    align-items: stretch;
+  }
+  .action-bar > .action .btn,
+  .action-bar > .btn {
+    width: 100%;
+  }
+  .action-bar > .grow,
+  .action-bar > .save-pill {
+    flex: 1 1 100%;
+  }
 }
 
 /* Repos */
@@ -984,4 +1236,40 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   .topo-edge-line { animation: none; stroke-dashoffset: 0; }
   .topo-edge.dashed .topo-edge-line { stroke-dasharray: 0.018 0.014; }
   .topo-edge-flow { animation: none; opacity: 0; }
+}
+
+/* Must follow .agent-rows.compact rules so mobile stack wins. */
+@media (max-width: 520px) {
+  .agent-rows .agent-row,
+  .agent-rows.compact .agent-row {
+    display: grid !important;
+    grid-template-columns: 22px minmax(0, 1fr) 22px !important;
+    grid-template-areas:
+      "glyph name info"
+      "action action action" !important;
+    gap: 6px 8px;
+    padding: 8px 2px;
+    white-space: normal;
+    min-height: 0;
+  }
+  .agent-rows .agent-glyph { grid-area: glyph; }
+  .agent-rows .agent-name { grid-area: name; }
+  .agent-rows .info-slot { grid-area: info; }
+  .agent-rows .agent-row > .pill { display: none !important; }
+  .agent-rows .agent-action {
+    grid-area: action;
+    display: flex !important;
+    width: 100%;
+    min-width: 0 !important;
+    justify-content: stretch;
+    gap: 6px;
+  }
+  .agent-rows .agent-action .action {
+    flex: 1 1 auto;
+    width: 100%;
+    align-items: stretch;
+  }
+  .agent-rows .agent-action .action .btn {
+    width: 100%;
+  }
 }

@@ -374,4 +374,23 @@
     background: var(--bg);
   }
   .locked { pointer-events: none; }
+  @media (max-width: 520px) {
+    .action-bar {
+      align-items: stretch;
+      gap: 6px;
+    }
+    .action-bar > :global(.action),
+    .action-bar > .btn {
+      flex: 1 1 calc(50% - 6px);
+      min-width: calc(50% - 6px);
+    }
+    .action-bar > :global(.action) :global(.btn),
+    .action-bar > .btn {
+      width: 100%;
+    }
+    .action-bar > .grow,
+    .action-bar > .save-pill {
+      flex: 1 1 100%;
+    }
+  }
 </style>

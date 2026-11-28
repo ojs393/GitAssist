@@ -619,6 +619,45 @@
   .agents-fold > summary { cursor: pointer; list-style: none; }
   .agents-fold > summary::-webkit-details-marker { display: none; }
   .agents-sync { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  .agent-detail-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 520px) {
+    .agents-sync {
+      display: block;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+    .agents-sync :global(.action) {
+      display: block;
+      width: 100%;
+    }
+    .agents-sync :global(.btn) {
+      width: 100%;
+    }
+    .agent-action {
+      justify-self: stretch;
+      width: 100%;
+      gap: 6px;
+    }
+    .agent-action :global(.action) {
+      flex: 1 1 auto;
+      width: 100%;
+      align-items: stretch;
+    }
+    .agent-action :global(.btn) {
+      width: 100%;
+    }
+    .agent-detail-actions {
+      flex-direction: column;
+    }
+    .agent-detail-actions :global(.action),
+    .agent-detail-actions :global(.btn) {
+      width: 100%;
+    }
+  }
   .pick-list { display: flex; flex-direction: column; gap: 2px; margin-top: 0.75rem; }
   .pick-row {
     display: flex;
