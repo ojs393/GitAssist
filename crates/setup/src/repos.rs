@@ -74,8 +74,15 @@ fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         if name.starts_with('.')
             || matches!(
                 name.as_str(),
-                "node_modules" | "target" | "Library" | "vendor"
+                "node_modules"
+                    | "target"
+                    | "Library"
+                    | "vendor"
+                    | "Obsidian Vault"
+                    | "Oliver-Obsidian"
+                    | "Applications"
             )
+            || name.contains("Obsidian")
         {
             continue;
         }
@@ -276,12 +283,15 @@ pub fn read_record(repo: &Path) -> Option<gitassist_gateway::registry::RepoRecor
             .strip_prefix("ref: refs/heads/")
             .map(str::to_string)
     });
+    // Depth 1 only — walking remotes deeply can hang on iCloud-backed Documents clones.
+    let last_sync = mtime(&common.join("refs/remotes"))
+        .max(newest_in(&common.join("refs/remotes"), 1));
     Some(RepoRecord {
         path: repo.to_string_lossy().into_owned(),
         remotes,
         branch,
         last_commit: mtime(&git_dir.join("logs/HEAD")),
-        last_sync: newest_in(&common.join("refs/remotes"), 2),
+        last_sync,
         local_hooks_path: hooks_path,
         seen: gitassist_gateway::registry::now(),
         ..Default::default()
@@ -323,5 +333,99 @@ pub fn discover(paths: &Paths, roots: &[PathBuf], depth: usize) -> usize {
         }
     }
     registry::save(paths, &map);
+    found
+}
+
+fn read_record_timeout(repo: &Path, timeout: std::time::Duration) -> Option<gitassist_gateway::registry::RepoRecord> {
+    use std::sync::mpsc;
+    let repo = repo.to_path_buf();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(read_record(&repo));
+    });
+    rx.recv_timeout(timeout).ok().flatten()
+}
+
+/// Re-reads remotes / sync times for every indexed path (no full tree walk).
+/// Keeps Destinations accurate when someone adds an `org` / `public` remote.
+/// Protected (Documents/Desktop) paths use a short timeout — iCloud can hang FS.
+pub fn refresh_indexed(paths: &Paths, home: &Path) -> usize {
+    use gitassist_gateway::registry;
+    let mut map = registry::load(paths);
+    let keys: Vec<String> = map.keys().cloned().collect();
+    let mut refreshed = 0;
+    for path in keys {
+        let p = Path::new(&path);
+        let rec = if in_protected_folder(p, home) {
+            read_record_timeout(p, std::time::Duration::from_millis(400))
+        } else if p.join(".git").exists() {
+            read_record(p)
+        } else {
+            None
+        };
+        if let Some(rec) = rec {
+            registry::merge(&mut map, rec);
+            refreshed += 1;
+        }
+    }
+    registry::save(paths, &map);
+    refreshed
+}
+
+/// Light discover on Overview load for usual work folders (`code`, `Developer`, …).
+/// Skips Documents/Desktop `read_dir` (iCloud can hang). Instead, probes a small
+/// list of known project folder names under Documents/Desktop with timeouts.
+pub fn soft_discover_missing(paths: &Paths, home: &Path) -> usize {
+    use gitassist_gateway::registry;
+    let mut work_roots = default_roots(home);
+    for name in ["code", "Developer", "repos", "work", "dev"] {
+        let p = home.join(name);
+        if p.is_dir() && !work_roots.iter().any(|r| r == &p) {
+            work_roots.push(p);
+        }
+    }
+    let mut found = discover(paths, &work_roots, 3);
+    found += probe_known_protected_clones(paths, home);
+    found
+}
+
+/// Try well-known Documents/Desktop project folders without listing the directory.
+fn probe_known_protected_clones(paths: &Paths, home: &Path) -> usize {
+    use gitassist_gateway::registry;
+    const NAMES: &[&str] = &[
+        "GRAIL",
+        "MAMA-MSTR",
+        "MamaDirect",
+        "Visualizer",
+        "Transmission",
+        "Razda",
+        "Archer",
+        "CookieMonster",
+        "mama-sim",
+        "GitAssist",
+        "ELEVAR-MSTR",
+        "Corvo",
+        "CyberControl",
+        "Scrye",
+        "Cofounder",
+        "LuxuryTravel",
+    ];
+    let mut map = registry::load(paths);
+    let mut found = 0;
+    for folder in ["Documents", "Desktop"] {
+        let root = home.join(folder);
+        for name in NAMES {
+            let repo = root.join(name);
+            if let Some(rec) =
+                read_record_timeout(&repo, std::time::Duration::from_millis(350))
+            {
+                registry::merge(&mut map, rec);
+                found += 1;
+            }
+        }
+    }
+    if found > 0 {
+        registry::save(paths, &map);
+    }
     found
 }

@@ -236,9 +236,16 @@
   const openWork = $derived(work && (work.ahead > 0 || work.dirty > 0 || work.staged > 0));
   const canPush = $derived(!!(openWork || (work?.ahead > 0)));
   const accountLogin = $derived(repo.avatar_login || (repo.slug ? String(repo.slug).split('/')[0] : '') || '');
-  const visLabel = $derived(
-    repo.visibility === 'public' ? 'Public' : repo.visibility === 'private' ? 'Private' : 'Unknown',
-  );
+  const hubLabels = $derived.by(() => {
+    const hubs = Array.isArray(repo.graph_hubs) && repo.graph_hubs.length
+      ? repo.graph_hubs.filter((h) => h === 'public' || h === 'private')
+      : repo.visibility === 'public' || repo.visibility === 'private'
+        ? [repo.visibility]
+        : [];
+    if (!hubs.length) return 'Unknown';
+    return [...new Set(hubs)].map((h) => (h === 'public' ? 'Public' : 'Private')).join(' + ');
+  });
+  const visLabel = $derived(hubLabels);
   const ownerLabel = $derived(
     repo.owner === 'personal' ? 'Personal' : repo.owner === 'organization' ? 'Organization' : 'Local',
   );
@@ -397,12 +404,18 @@
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(440px, 58vh, 640px);
-    min-height: 420px;
+    height: clamp(260px, 48vh, 640px);
+    min-height: 240px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel-2);
     overflow: hidden;
+  }
+  @media (max-width: 720px) {
+    .topo-canvas {
+      height: clamp(220px, 40vh, 380px);
+      min-height: 200px;
+    }
   }
   .push-out { white-space: pre-wrap; margin-top: 12px; color: var(--fg-2); }
   .banner { margin: 0 0 10px; }

@@ -105,8 +105,9 @@ pub fn touch(paths: &Paths, update: impl FnOnce(&mut RepoRecord)) {
     save(paths, &map);
 }
 
-/// Drops repos whose folder no longer exists (only checked outside folders macOS guards),
-/// plus temp clones and nested dependency checkouts that should never pollute Destinations.
+/// Drops vanished clones and temp/dependency noise. Protected folders (Documents,
+/// Desktop…) are kept unless a quick exists check proves they're gone — a full
+/// `exists()` there can hang on iCloud, so timeouts keep Overview responsive.
 pub fn prune(
     map: &mut BTreeMap<String, RepoRecord>,
     home: &Path,
@@ -117,8 +118,23 @@ pub fn prune(
         if is_noise_path(path) {
             return false;
         }
-        protected(p, home) || p.join(".git").exists()
+        if protected(p, home) {
+            // Drop deleted Documents/Desktop clones when we can tell quickly.
+            return path_exists_quick(p).unwrap_or(true);
+        }
+        p.join(".git").exists()
     });
+}
+
+fn path_exists_quick(path: &Path) -> Option<bool> {
+    use std::sync::mpsc;
+    use std::time::Duration;
+    let path = path.to_path_buf();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(path.exists());
+    });
+    rx.recv_timeout(Duration::from_millis(250)).ok()
 }
 
 fn is_noise_path(path: &str) -> bool {

@@ -7,8 +7,8 @@
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "npm --prefix ui run dev",
-    "beforeBuildCommand": "npm --prefix ui run build && node scripts/sidecar.mjs"
+    "beforeDevCommand": "npm run dev --prefix ui",
+    "beforeBuildCommand": "npm run build --prefix ui && node scripts/sidecar.mjs"
   },
   "app": {
     "withGlobalTauri": true,

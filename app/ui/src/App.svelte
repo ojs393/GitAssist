@@ -175,7 +175,7 @@
           class:active={activeGroup === item.id}
           onclick={() => goNav(item)}
         >
-          <Icon name={item.icon} size={16} /> {item.label}
+          <Icon name={item.icon} size={16} /><span class="label">{item.label}</span>
         </button>
       {/each}
     </nav>

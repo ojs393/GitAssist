@@ -90,6 +90,23 @@
     return Math.round(r * 2);
   }
 
+  function labelStyle(node) {
+    const max = Math.max(18, Number(node?.labelMax) || Math.round((node?.r || 20) * 2.4));
+    const r = Number(node?.r) || 20;
+    const font = r < 16 ? 8 : r < 20 ? 9 : r < 26 ? 10 : 11;
+    const line = font + 2;
+    const padX = r < 18 ? 2 : 4;
+    return `max-width:${max}px;font-size:${font}px;line-height:${line}px;padding:1px ${padX}px`;
+  }
+
+  function badgeSize(r) {
+    return r < 18 ? 12 : 16;
+  }
+
+  function badgeIcon(r) {
+    return r < 18 ? 8 : 10;
+  }
+
   function openEdge(edge, node, event) {
     if (!edge.interactive || !root) return;
     const rect = root.getBoundingClientRect();
@@ -170,7 +187,7 @@
         <span class="topo-node-face" style="width: {layout.local.r * 2}px; height: {layout.local.r * 2}px">
           <Icon name="layout" size={iconSize(layout.local.r)} stroke={1.5} />
         </span>
-        <span class="topo-label below" title={localLabel}>{localLabel}</span>
+        <span class="topo-label below" title={localLabel} style={labelStyle({ r: layout.local.r, labelMax: Math.min(140, Math.round(width * 0.35)) })}>{localLabel}</span>
       </span>
     </button>
 
@@ -181,6 +198,7 @@
         class="topo-node hub"
         class:public={hub.visibility === 'public'}
         class:private={hub.visibility === 'private'}
+        class:compact={hub.r < 20}
         style="left: {hub.x}px; top: {hub.y}px; --i: {i}"
         aria-label={hub.label}
         title={hub.label}
@@ -190,7 +208,7 @@
           <span class="topo-node-face" style="width: {hub.r * 2}px; height: {hub.r * 2}px">
             <Icon name={vis || 'folder'} size={iconSize(hub.r)} stroke={1.5} />
           </span>
-          <span class="topo-label below" title={hub.label}>{hub.label}</span>
+          <span class="topo-label below" title={hub.label} style={labelStyle(hub)}>{hub.label}</span>
         </span>
       </button>
     {/each}
@@ -204,6 +222,7 @@
         class="topo-node dest"
         class:repo={isRepo}
         class:paused={node.paused}
+        class:compact={node.r < 20}
         style="left: {node.x}px; top: {node.y}px; --i: {i}"
         aria-label={nodeName(node)}
         title={node.label}
@@ -225,16 +244,18 @@
               <Icon name="folder" size={iconSize(node.r)} stroke={1.5} />
             {/if}
             {#if node.paused}
-              <span class="topo-badge pause" title="Paused"><Icon name="pause" size={10} stroke={2.2} /></span>
+              <span class="topo-badge pause" title="Paused" style="width:{badgeSize(node.r)}px;height:{badgeSize(node.r)}px">
+                <Icon name="pause" size={badgeIcon(node.r)} stroke={2.2} />
+              </span>
             {/if}
             {#if vis && !isRepo}
-              <span class="topo-badge vis" title={node.visibility === 'private' ? 'Private' : 'Public'}>
-                <Icon name={vis} size={10} stroke={2} />
+              <span class="topo-badge vis" title={node.visibility === 'private' ? 'Private' : 'Public'} style="width:{badgeSize(node.r)}px;height:{badgeSize(node.r)}px">
+                <Icon name={vis} size={badgeIcon(node.r)} stroke={2} />
               </span>
             {/if}
           </span>
           {#if sync}<span class="topo-sync" title={syncTitle(node)}>{sync}</span>{/if}
-          <span class="topo-label below" title={node.label}>{node.label}</span>
+          <span class="topo-label below" title={node.label} style={labelStyle(node)}>{node.label}</span>
         </span>
       </button>
     {/each}

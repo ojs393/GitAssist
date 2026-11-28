@@ -389,7 +389,68 @@ pub struct RepoView {
     app_icon: Option<String>,
     owner: gitassist_core::scope::Owner,
     visibility: Visibility,
+    /// Destinations hubs this working copy should appear under (`public` / `private`).
+    /// Dual-remote setups (origin + public, or origin + private) can list both.
+    graph_hubs: Vec<&'static str>,
     connected: bool,
+}
+
+fn graph_hubs_for(paths: &Paths, remotes: &[gitassist_gateway::registry::Remote]) -> (Visibility, Vec<&'static str>) {
+    let mut saw_public = false;
+    let mut saw_private = false;
+    let mut origin_vis = None;
+    let mut first_vis = None;
+    for rem in remotes {
+        let Some(parsed) = parse_remote(&rem.url) else {
+            continue;
+        };
+        let v = if remotes.len() > 1 {
+            // Dual remotes (Archer/CookieMonster): re-check name/cache conflicts.
+            gitassist_gateway::repo::visibility_named(paths, &rem.name, &parsed)
+        } else {
+            let cached = gitassist_gateway::repo::cached_visibility(paths, &parsed);
+            if cached == Visibility::Unknown {
+                gitassist_gateway::repo::visibility(paths, &parsed)
+            } else {
+                cached
+            }
+        };
+        if rem.name == "origin" {
+            origin_vis = Some(v);
+        }
+        if first_vis.is_none() {
+            first_vis = Some(v);
+        }
+        match v {
+            Visibility::Public => saw_public = true,
+            Visibility::Private => saw_private = true,
+            Visibility::Unknown => {}
+        }
+    }
+    // Primary badge / ignore scope follows origin (or first remote). Destinations
+    // uses `graph_hubs` so dual-publish copies still appear under both hubs.
+    let mut primary_vis = origin_vis.or(first_vis).unwrap_or(Visibility::Unknown);
+    if primary_vis == Visibility::Unknown {
+        primary_vis = if saw_public {
+            Visibility::Public
+        } else if saw_private {
+            Visibility::Private
+        } else {
+            Visibility::Unknown
+        };
+    }
+    let mut hubs = Vec::new();
+    if saw_public {
+        hubs.push("public");
+    }
+    if saw_private {
+        hubs.push("private");
+    }
+    if hubs.is_empty() {
+        // Unknown clones still show on the Private side of the graph.
+        hubs.push("private");
+    }
+    (primary_vis, hubs)
 }
 
 fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
@@ -405,10 +466,7 @@ fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
                 .find(|r| r.name == "origin")
                 .or(record.remotes.first())
                 .and_then(|r| parse_remote(&r.url));
-            let vis = primary
-                .as_ref()
-                .map(|r| gitassist_gateway::repo::cached_visibility(paths, r))
-                .unwrap_or(Visibility::Unknown);
+            let (vis, graph_hubs) = graph_hubs_for(paths, &record.remotes);
             let scope = scope_for(primary.as_ref(), &cfg.ignore.github_user, vis);
             let connected = record.local_hooks_path.is_some()
                 && !repos::in_protected_folder(Path::new(&record.path), &env.home)
@@ -434,6 +492,7 @@ fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
                 app_icon,
                 owner: scope.owner,
                 visibility: scope.visibility,
+                graph_hubs,
                 connected,
                 record,
             }
@@ -452,6 +511,10 @@ fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
 pub async fn repos_list() -> CmdResult<Vec<RepoView>> {
     blocking(|| {
         let (paths, env) = ctx()?;
+        // Refresh remotes on indexed clones, then soft-scan work folders
+        // (and Documents/Desktop if already used) so org remotes aren't missing.
+        let _ = repos::refresh_indexed(&paths, &env.home);
+        let _ = repos::soft_discover_missing(&paths, &env.home);
         // Fresh icon scan when the list loads (startup / Overview refresh).
         let _ = gitassist_setup::app_icons::refresh_all(&paths, &env.home);
         Ok(repo_views(&paths, &env))

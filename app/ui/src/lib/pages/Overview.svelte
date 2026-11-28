@@ -12,7 +12,7 @@
   import AddDestination from '../topology/AddDestination.svelte';
   import { encodeDestinationId } from '../topology/destinationId.js';
   import { enqueueTargetsWriteForRepo } from '../topology/targetsWriteQueue.js';
-  import { isDestinationsGraphRepo, dedupeGraphRepos, takeRecentGraphRepos } from '../topology/graphRepos.js';
+  import { isDestinationsGraphRepo, dedupeGraphRepos, takeRecentGraphRepos, expandReposForGraph, GRAPH_REPO_LIMIT } from '../topology/graphRepos.js';
 
   let { config = $bindable(), onnavigate } = $props();
   let report = $state(null);
@@ -50,7 +50,7 @@
     const user = config?.ignore?.github_user || '';
     return takeRecentGraphRepos(
       dedupeGraphRepos((repos ?? []).filter((r) => isDestinationsGraphRepo(r, user))),
-      15,
+      GRAPH_REPO_LIMIT,
     );
   }
 
@@ -114,12 +114,13 @@
       if (n.paused) pausedByPath.set(n.repoPath, true);
       else if (!pausedByPath.has(n.repoPath)) pausedByPath.set(n.repoPath, false);
     }
-    const list = mineRepos(repos);
+    // Accept a full list or an already-mined slice — mineRepos is idempotent.
+    const list = expandReposForGraph(mineRepos(repos));
     graphRepos = list.map((r) => ({
-      id: `repo:${r.path}`,
+      id: `repo:${r.path}:${r.visibility || 'private'}`,
       label: r.name || name(r.path),
       path: r.path,
-      visibility: r.visibility === 'public' || r.visibility === 'private' ? r.visibility : 'unknown',
+      visibility: r.visibility === 'public' || r.visibility === 'private' ? r.visibility : 'private',
       avatarLogin: r.avatar_login || (r.slug ? String(r.slug).split('/')[0] : '') || '',
       appIcon: r.app_icon || '',
       owner: r.owner || 'unknown',
@@ -195,6 +196,29 @@
   const problems = $derived(
     report ? report.items.filter((i) => i.state === 'attention').length + installed.filter((a) => a.status !== 'current').length + report.repos.filter((r) => !r.connected).length : 0,
   );
+  const githubUser = $derived(
+    String(config?.ignore?.github_user || report?.github_user || '').trim(),
+  );
+  const statusTone = $derived(
+    !report?.turned_on ? 'off' : !config.enabled ? 'paused' : problems ? 'warn' : 'ok',
+  );
+  const statusTitle = $derived(
+    !report?.turned_on ? 'Off' : !config.enabled ? 'Paused' : problems ? 'Needs attention' : 'Working',
+  );
+  const statusMeta = $derived(
+    !report?.turned_on
+      ? 'Set up once — works in every repo.'
+      : !config.enabled
+        ? 'Checks paused until you turn them back on.'
+        : problems
+          ? `${problems} item${problems === 1 ? '' : 's'} need a fix.`
+          : `Commits, pushes, PRs and issues checked${installed.length ? ` · ${installed.length} agents` : ''}.`,
+  );
+  function timeGreeting(user) {
+    const h = new Date().getHours();
+    const hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    return user ? `${hi}, ${user}` : hi;
+  }
   const name = (p) => p.split(/[\\/]/).filter(Boolean).pop();
 
   async function fixAll() {
@@ -333,19 +357,23 @@
 {#if !report}
   <div class="loading"><span class="spinner"></span></div>
 {:else}
-  <section class="hero {!report.turned_on ? 'off' : !config.enabled ? 'paused' : problems ? 'warn' : 'ok'}">
-    <div class="hero-icon"><Icon name={!report.turned_on || !config.enabled ? 'shield-off' : problems ? 'shield-alert' : 'shield-check'} size={20} stroke={1.6} /></div>
+  <section class="hero status-hero {statusTone}">
+    <div class="hero-icon"><Icon name={statusTone === 'ok' ? 'shield-check' : statusTone === 'warn' ? 'shield-alert' : 'shield-off'} size={20} stroke={1.6} /></div>
     <div class="hero-text">
-      <h1>{!report.turned_on ? 'GitAssist is off' : !config.enabled ? 'Paused' : problems ? `${problems} to fix` : 'Protected'}</h1>
-      <p>{!report.turned_on ? 'Set up once — works in every repo.' : !config.enabled ? 'Unchecked until you turn it back on.' : problems ? 'One click puts everything back.' : `Commits, pushes, PRs and issues checked${installed.length ? ` · ${installed.length} agents` : ''}.`}</p>
+      <span class="hero-kicker">Status</span>
+      <h1>{statusTitle}</h1>
+      <p class="hero-greet">{timeGreeting(githubUser)}</p>
+      <p class="hero-meta">{statusMeta}</p>
     </div>
     <div class="hero-actions">
       {#if !report.turned_on}
-        <button type="button" class="btn primary sm" onclick={() => (wizard = true)}><Icon name="rocket" size={13} /> Set up <span class="go"><Icon name="chevron-right" size={13} /></span></button>
+        <button type="button" class="btn primary sm bare" onclick={() => (wizard = true)}><Icon name="rocket" size={13} /> Set up <span class="go"><Icon name="chevron-right" size={13} /></span></button>
       {:else if problems && config.enabled}
         <ActionButton run={fixAll} label="Fix all" icon="wrench" size="sm" doneLabel="Queued" onresult={refresh} go={true} />
+      {:else if report.turned_on}
+        <button type="button" class="btn ghost sm bare" onclick={() => onnavigate?.('activity')}><Icon name="activity" size={13} /> Activity</button>
       {/if}
-      <button type="button" class="icon-btn" title="Check again" aria-label="Check again" onclick={refresh}><Icon name="refresh" size={14} /></button>
+      <button type="button" class="icon-btn bare" title="Check again" aria-label="Check again" onclick={refresh}><Icon name="refresh" size={14} /></button>
     </div>
   </section>
 
@@ -535,8 +563,8 @@
   .topo-hint { margin: 0; }
   .topo-canvas {
     position: relative;
-    height: clamp(460px, 62vh, 680px);
-    min-height: 440px;
+    height: clamp(280px, 52vh, 680px);
+    min-height: 260px;
     margin: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -544,8 +572,22 @@
     overflow: hidden;
   }
   .topo-canvas.tall {
-    height: clamp(520px, 70vh, 760px);
-    min-height: 500px;
+    height: clamp(320px, 58vh, 760px);
+    min-height: 300px;
+  }
+  @media (max-width: 720px) {
+    .topo-canvas,
+    .topo-canvas.tall {
+      height: clamp(280px, 46vh, 440px);
+      min-height: 260px;
+    }
+  }
+  @media (max-width: 480px) {
+    .topo-canvas,
+    .topo-canvas.tall {
+      height: clamp(300px, 48vh, 400px);
+      min-height: 280px;
+    }
   }
   .agent-action {
     display: inline-flex;

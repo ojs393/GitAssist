@@ -62,11 +62,35 @@ fn parse_visibility(s: &str) -> Visibility {
     }
 }
 
+fn store_visibility(paths: &Paths, repo: &RemoteRepo, v: Visibility) {
+    let file = paths.data_dir.join("repos.json");
+    let mut cache: BTreeMap<String, Cached> = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    let key = format!("{}/{}", repo.host, repo.slug());
+    cache.insert(
+        key,
+        Cached {
+            visibility: match v {
+                Visibility::Public => "public",
+                Visibility::Private => "private",
+                Visibility::Unknown => "unknown",
+            }
+            .into(),
+            checked: now(),
+        },
+    );
+    if let Ok(s) = serde_json::to_string_pretty(&cache) {
+        let _ = gitassist_core::config::write_atomic(&file, s.as_bytes());
+    }
+}
+
 /// Asks the user's own `gh` once per repo and caches the answer, so commits
 /// stay fast and offline after the first check.
 pub fn visibility(paths: &Paths, repo: &RemoteRepo) -> Visibility {
     let file = paths.data_dir.join("repos.json");
-    let mut cache: BTreeMap<String, Cached> = std::fs::read_to_string(&file)
+    let cache: BTreeMap<String, Cached> = std::fs::read_to_string(&file)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
@@ -83,22 +107,26 @@ pub fn visibility(paths: &Paths, repo: &RemoteRepo) -> Visibility {
         }
     }
     let v = lookup(paths, repo);
-    cache.insert(
-        key,
-        Cached {
-            visibility: match v {
-                Visibility::Public => "public",
-                Visibility::Private => "private",
-                Visibility::Unknown => "unknown",
-            }
-            .into(),
-            checked: now(),
-        },
-    );
-    if let Ok(s) = serde_json::to_string_pretty(&cache) {
-        let _ = gitassist_core::config::write_atomic(&file, s.as_bytes());
-    }
+    store_visibility(paths, repo, v);
     v
+}
+
+/// Like [`visibility`], but re-checks when the git remote *name* disagrees with
+/// a cached answer (e.g. remote `public` cached as private).
+pub fn visibility_named(paths: &Paths, remote_name: &str, repo: &RemoteRepo) -> Visibility {
+    let name = remote_name.trim().to_ascii_lowercase();
+    let cached = cached_visibility(paths, repo);
+    let conflict = match (name.as_str(), cached) {
+        ("public", Visibility::Private) => true,
+        ("private", Visibility::Public) => true,
+        _ => false,
+    };
+    if conflict || cached == Visibility::Unknown {
+        let v = lookup(paths, repo);
+        store_visibility(paths, repo, v);
+        return v;
+    }
+    visibility(paths, repo)
 }
 
 /// The remembered answer only; never asks gh.

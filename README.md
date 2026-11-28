@@ -39,14 +39,14 @@ on your computer for every repo and every agent that uses git or the GitHub CLI.
 Setup is one wizard. Defaults are sensible (mostly warn, not block). Dig into any rule when you need detail — live preview included.
 
 <p align="center">
-  <img src=".github/assets/overview.png" width="720" alt="Overview with 2×2 health tiles, destinations, and agents">
+  <img src=".github/assets/overview.png" width="720" alt="Overview status, destinations graph, and agents (demo data)">
 </p>
 <p align="center">
-  <img src=".github/assets/commits-hub.png" width="230" alt="Commits hub overview">
+  <img src=".github/assets/commits-hub.png" width="230" alt="Commits hub with setup cards (demo data)">
   &nbsp;
-  <img src=".github/assets/prs-hub.png" width="230" alt="Pull requests hub overview">
+  <img src=".github/assets/prs-hub.png" width="230" alt="Pull requests hub with setup cards (demo data)">
   &nbsp;
-  <img src=".github/assets/repos.png" width="230" alt="Repos cards with icons and visibility">
+  <img src=".github/assets/repos.png" width="230" alt="Repos list with remotes and visibility (demo data)">
 </p>
 
 ## Install
@@ -89,10 +89,10 @@ complete setup. Run it again any time from **Settings → Install**.
 
 | Tab | What it's for |
 |---|---|
-| **Overview** | Protection status (2×2 health tiles), Pause/Start, destinations graph, agents with detail views, live runs. |
+| **Overview** | Protection status (2×2 health tiles), Pause/Start, destinations graph (Public / Private hubs), agents with detail views, live runs. |
 | **Commits** | Overview of commit, docs, and merge setups. Open a card for the full editor, or **Set up** for a step-by-step wizard. |
 | **Pull requests** | Overview of PR, comment, review, and issue setups — same open / set-up pattern as Commits. |
-| **Repos** | Equal-size cards with app icons (org/profile fallback), visibility next to the name, branches, and ignore lists. |
+| **Repos** | Equal-size cards with app icons (org/profile fallback), visibility badge(s) next to the name (both when a clone has public + private remotes), branches, and ignore lists. |
 | **Activity** | What GitAssist fixed, warned, or blocked, with search. |
 | **Settings** | Identity, co-authors, safety, storage, and install. |
 
@@ -180,9 +180,11 @@ editor swap files out everywhere, and personal agent notes out of organization r
 Every repo GitAssist knows about is listed with:
 
 - its remote (GitHub or any other host, owner and name)
-- whether it's personal or organization, and public or private
+- whether it's personal or organization, and public or private (both badges when one working copy has public and private remotes — for example `origin` + `private`, or `origin` + `public`)
 - the current branch
 - when it was last committed to and last pushed
+
+On **Overview → Destinations**, each working copy hangs under the Public and/or Private hub that matches its remotes. Dual-publish clones appear under **both** hubs so neither side is missing.
 
 Click a repo to open its **project detail** page. There you can **Configure** named
 **publish targets** (for example personal, public, and org): remote URL, when to push,

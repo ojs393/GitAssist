@@ -1,6 +1,5 @@
 // Browser harness backend for UI checks (open /harness.html with `npm run dev`).
-// Mirrors the shapes the Rust commands return; one agent fails on purpose so
-// failure states can be seen.
+// Fake data only — never mirror real machine repos in README screenshots.
 const warn = (n) => ({ value: n, mode: 'warn' });
 const base = { enabled: true, conventional: { value: 'off', mode: 'warn' }, template: '', sections_mode: 'warn', managed_table: false, banned_phrases: { value: [], mode: 'warn' }, strip_trailers: true };
 const TABS = [
@@ -33,17 +32,60 @@ const adapters = [
   ['codex', 'OpenAI Codex', 'stale'], ['gemini', 'Gemini CLI', 'current'], ['aider', 'Aider', 'not_detected'],
 ].map(([id, name, status]) => ({ id, name, status, files: [`/home/user/.${id}/settings.json`], limits: ['Cloud runs are remote; local hooks cannot see them.'], manual: id === 'cursor' ? ['Cursor Settings → Git & Pull Requests: turn off Commit Attribution.', 'Cursor Settings → Rules: paste the GitAssist rules.'] : [] }));
 
-const REPOS = [
-  { path: '/home/user/code/app', name: 'app', host: 'github.com', slug: 'octo/app', owner: 'personal', visibility: 'public', connected: false, remotes: [{ name: 'origin', url: 'git@github.com:octo/app.git' }, { name: 'private', url: 'git@github.com:octo/app-private.git', visibility: 'private' }, { name: 'upstream', url: 'git@github.com:octo/app-upstream.git' }], branch: 'feat/retries', last_commit: Math.floor(Date.now() / 1000) - 300, last_push: Math.floor(Date.now() / 1000) - 3600, last_push_remote: 'origin', local_hooks_path: null },
-  { path: '/home/user/work/platform-with-a-really-long-repository-name', name: 'platform-with-a-really-long-repository-name', host: 'github.com', slug: 'acme/platform-with-a-really-long-repository-name', owner: 'organization', visibility: 'private', connected: false, remotes: [{ name: 'origin', url: 'https://github.com/acme/platform.git' }], branch: 'main', last_commit: Math.floor(Date.now() / 1000) - 90000, last_sync: Math.floor(Date.now() / 1000) - 7200, local_hooks_path: '.husky/_' },
-  { path: '/home/user/notes', name: 'notes', host: null, slug: null, owner: 'unknown', visibility: 'unknown', connected: false, remotes: [], branch: 'main', last_commit: Math.floor(Date.now() / 1000) - 400000, local_hooks_path: null },
-];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = Math.floor(Date.now() / 1000);
+/** Fifteen fake working copies for Destinations / Repos screenshots — fictional remotes only. */
+const FAKE = [
+  { name: 'northwind', owner: 'octo', vis: 'public', hubs: ['public', 'private'], remotes: [['origin', 'octo/northwind'], ['private', 'octo/northwind-private']], dual: true },
+  { name: 'harbor', owner: 'octo', vis: 'private', hubs: ['public', 'private'], remotes: [['origin', 'octo/harbor-mstr'], ['public', 'octo/harbor']], dual: true },
+  { name: 'lumen', owner: 'acme', vis: 'private', hubs: ['private'], remotes: [['origin', 'acme/lumen']] },
+  { name: 'cedar', owner: 'octo', vis: 'public', hubs: ['public'], remotes: [['origin', 'octo/cedar']] },
+  { name: 'quill', owner: 'octo', vis: 'private', hubs: ['private'], remotes: [['origin', 'octo/quill']] },
+  { name: 'atlas', owner: 'acme', vis: 'private', hubs: ['private'], remotes: [['origin', 'acme/atlas'], ['org', 'acme-labs/atlas']] },
+  { name: 'pebble', owner: 'octo', vis: 'public', hubs: ['public'], remotes: [['origin', 'octo/pebble']] },
+  { name: 'drift', owner: 'octo', vis: 'private', hubs: ['private'], remotes: [['origin', 'octo/drift']] },
+  { name: 'folio', owner: 'acme', vis: 'public', hubs: ['public'], remotes: [['origin', 'acme/folio']] },
+  { name: 'spruce', owner: 'octo', vis: 'private', hubs: ['private'], remotes: [['origin', 'octo/spruce']] },
+  { name: 'ember', owner: 'octo', vis: 'public', hubs: ['public'], remotes: [['origin', 'octo/ember']] },
+  { name: 'orbit', owner: 'acme', vis: 'private', hubs: ['private'], remotes: [['origin', 'acme/orbit']] },
+  { name: 'river', owner: 'octo', vis: 'public', hubs: ['public'], remotes: [['origin', 'octo/river']] },
+  { name: 'canvas', owner: 'octo', vis: 'private', hubs: ['private'], remotes: [['origin', 'octo/canvas']] },
+  { name: 'notebook', owner: null, vis: 'unknown', hubs: ['private'], remotes: [], local: true },
+];
+
+const REPOS = FAKE.map((f, i) => {
+  const age = 400 + i * 3600 + (i % 3) * 86400;
+  const remotes = (f.remotes || []).map(([name, slug]) => ({
+    name,
+    url: `git@github.com:${slug}.git`,
+    visibility: name === 'public' || slug.endsWith('-public') ? 'public' : name === 'private' ? 'private' : undefined,
+  }));
+  const primary = remotes[0];
+  const slug = primary ? primary.url.replace(/^git@github\.com:|\.git$/g, '') : null;
+  return {
+    path: f.local ? '/home/user/notes/notebook' : `/home/user/code/${f.name}`,
+    name: f.name,
+    host: f.local ? null : 'github.com',
+    slug,
+    avatar_login: f.owner || '',
+    owner: f.owner === 'octo' ? 'personal' : f.owner ? 'organization' : 'unknown',
+    visibility: f.vis,
+    graph_hubs: f.hubs,
+    connected: false,
+    remotes,
+    branch: i % 4 === 0 ? 'feat/demo' : 'main',
+    last_commit: now - age + 30,
+    last_push: f.local ? null : now - age,
+    last_sync: f.local ? null : now - age + 10,
+    last_push_remote: primary?.name || null,
+    local_hooks_path: i === 2 ? '.husky/_' : null,
+  };
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [
-  { ts: now - 20, source: 'hook:commit-msg', tab: 'commit', outcome: 'fixed', rules: ['strip_trailers'], messages: ['GitAssist [commit] removed 2 co-author/attribution line(s).'], repo: '/home/user/code/app' },
-  { ts: now - 400, source: 'gh', tab: 'pr_create', outcome: 'blocked', rules: ['subject_max'], messages: ['GitAssist [pr_create] title is 91 chars; limit is 72. Shorten the title and retry.'], repo: '/home/user/code/a-repository-with-a-very-long-name-that-should-be-truncated-nicely' },
-  { ts: now - 5000, source: 'hook:pre-commit', tab: 'ignore', outcome: 'fixed', rules: ['ignore'], messages: ['GitAssist [ignore] left .env out of this commit (personal public repo rules).'], repo: '/home/user/code/app' },
+  { ts: now - 20, source: 'hook:commit-msg', tab: 'commit', outcome: 'fixed', rules: ['strip_trailers'], messages: ['GitAssist [commit] removed 2 co-author/attribution line(s).'], repo: '/home/user/code/northwind' },
+  { ts: now - 400, source: 'gh', tab: 'pr_create', outcome: 'blocked', rules: ['subject_max'], messages: ['GitAssist [pr_create] title is 91 chars; limit is 72. Shorten the title and retry.'], repo: '/home/user/code/harbor' },
+  { ts: now - 5000, source: 'hook:pre-commit', tab: 'ignore', outcome: 'fixed', rules: ['ignore'], messages: ['GitAssist [ignore] left .env out of this commit (personal public repo rules).'], repo: '/home/user/code/cedar' },
   { ts: now - 90000, source: 'setup', tab: '', outcome: 'fixed', rules: [], messages: ['Self-repair restored: git hooks.'], repo: '' },
 ];
 
@@ -63,7 +105,7 @@ function report() {
 
 const targetsByKey = {
   abc: {
-    repo_path: '/home/user/code/app',
+    repo_path: '/home/user/code/northwind',
     default_target: 'personal',
     targets: [
       {
@@ -71,7 +113,7 @@ const targetsByKey = {
         label: 'personal',
         role: 'personal',
         remote_name: 'origin',
-        url: 'git@github.com:octo/app.git',
+        url: 'git@github.com:octo/northwind.git',
         enabled: true,
         push_policy: 'manual',
         include_in_push_all: true,
@@ -86,7 +128,7 @@ const targetsByKey = {
         label: 'public',
         role: 'public',
         remote_name: 'public',
-        url: 'git@github.com:octo/app-public.git',
+        url: 'git@github.com:octo/northwind-public.git',
         enabled: false,
         push_policy: 'with_all',
         include_in_push_all: false,
@@ -140,8 +182,8 @@ const handlers = {
     (pathsIn ?? []).map((path) => {
       const repo = REPOS.find((r) => r.path === path);
       const base = { ahead: 0, behind: 0, dirty: 0, staged: 0, additions: 0, deletions: 0, branch: repo?.branch || '', upstream: null, files: [] };
-      if (path.endsWith('/app')) return [path, { ...base, ahead: 2, dirty: 1, additions: 12, deletions: 3, upstream: 'origin/feat/retries' }];
-      if (path.endsWith('/notes')) return [path, { ...base, behind: 1, upstream: 'origin/main' }];
+      if (path.endsWith('/northwind')) return [path, { ...base, ahead: 2, dirty: 1, additions: 12, deletions: 3, upstream: 'origin/feat/demo' }];
+      if (path.endsWith('/notebook')) return [path, { ...base, behind: 1, upstream: 'origin/main' }];
       return [path, base];
     }),
   repos_discover: async () => { await sleep(400); return REPOS; },
@@ -172,7 +214,7 @@ const handlers = {
     ),
   repo_work: () => ({
     ahead: 2, behind: 1, dirty: 0, staged: 0, additions: 4, deletions: 1,
-    branch: 'feat/retries', upstream: 'origin/feat/retries', files: [],
+    branch: 'feat/demo', upstream: 'origin/feat/demo', files: [],
   }),
   repo_work_remote: ({ remote, branch }) => ({
     remote, branch, ref_name: `${remote}/${branch}`, ahead: remote === 'origin' ? 2 : 0, behind: remote === 'public' ? 4 : 1,

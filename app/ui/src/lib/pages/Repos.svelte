@@ -50,18 +50,39 @@
   });
   onMount(load);
 
+  /** Soft UI cap so huge indexes stay scrollable without freezing the list. */
+  const REPOS_PAGE_LIMIT = 100;
   const OWNER = { personal: 'Personal', organization: 'Organization', unknown: 'Local' };
   const VIS = { public: ['eye', 'Public'], private: ['lock', 'Private'], unknown: ['circle', ''] };
   const latest = (r) => Math.max(r.last_commit ?? 0, r.last_push ?? 0, r.last_sync ?? 0);
-  const shown = $derived(
-    (repos ?? []).filter((r) => {
+  const remotesOf = (r) => (Array.isArray(r?.remotes) ? r.remotes : []);
+  /** One row per GitHub slug (newest activity wins); path-only locals stay unique. */
+  function dedupeRepos(list) {
+    const byKey = new Map();
+    for (const r of list || []) {
+      const key = String(r.slug || r.path || '').toLowerCase();
+      if (!key) continue;
+      const prev = byKey.get(key);
+      if (!prev || latest(r) >= latest(prev)) byKey.set(key, r);
+    }
+    return [...byKey.values()].sort((a, b) => latest(b) - latest(a));
+  }
+  const filtered = $derived(
+    dedupeRepos(repos ?? []).filter((r) => {
       if (filter === 'github' && !r.slug) return false;
       if (filter === 'local' && r.slug) return false;
       if (filter === 'hooks' && !r.local_hooks_path) return false;
       const q = query.trim().toLowerCase();
-      return !q || [r.name, r.slug, r.branch, ...r.remotes.map((x) => x.url)].join(' ').toLowerCase().includes(q);
+      if (!q) return true;
+      const hay = [r.name, r.slug, r.branch, ...remotesOf(r).map((x) => x.url)]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
     }),
   );
+  const shown = $derived(filtered.slice(0, REPOS_PAGE_LIMIT));
+  const truncated = $derived(filtered.length > shown.length);
 </script>
 
 {#if selected}
@@ -78,11 +99,7 @@
   />
 {:else}
 
-<PageHead title="Repos" icon="layers" info="Local repos GitAssist has seen, remotes, and publish targets. Find adds ones you haven't touched yet.">
-  {#snippet actions()}
-    <ActionButton run={() => find()} label="Find" icon="search" kind="ghost" size="sm" doneLabel="Done" />
-  {/snippet}
-</PageHead>
+<PageHead title="Repos" icon="layers" info="Local repos GitAssist has seen, remotes, and publish targets. Use Search below, or open Look in another folder for Desktop/Documents." />
 
 {#if error}<div class="card error-card"><Icon name="alert" /> {error}</div>{/if}
 
@@ -92,8 +109,12 @@
   <div class="toolbar">
     <Segmented size="sm" value={filter} onchange={(f) => (filter = f)}
       options={[{ id: 'all', label: 'All' }, { id: 'github', label: 'With a remote', icon: 'upload' }, { id: 'local', label: 'Local only', icon: 'folder' }, { id: 'hooks', label: 'Own hooks', icon: 'link' }]} />
-    <div class="search"><Icon name="search" size={15} /><input bind:value={query} placeholder="Search name, remote or branch" /></div>
+    <div class="search"><input bind:value={query} placeholder="Search name, remote or branch" aria-label="Search repos" /></div>
   </div>
+
+  {#if truncated}
+    <p class="muted small truncate-note">Showing {shown.length} of {filtered.length}. Narrow the search to see the rest.</p>
+  {/if}
 
   {#if !shown.length}
     <div class="sheet empty"><Icon name="folder" size={26} /><p>{repos.length ? 'Nothing matches.' : 'No repos found yet. Commit in a repo, or choose a folder below.'}</p></div>
@@ -101,16 +122,19 @@
     <div class="repo-grid fill">
       {#each shown as r (r.path)}
         {@const own = OWNER[r.owner] ?? OWNER.unknown}
-        {@const vis = VIS[r.visibility] ?? VIS.unknown}
+        {@const hubs = Array.isArray(r.graph_hubs) && r.graph_hubs.length ? r.graph_hubs : (r.visibility === 'public' || r.visibility === 'private' ? [r.visibility] : [])}
         <div class="repo-card-wrap">
           <button type="button" class="repo-card" onclick={() => (selected = r)}>
             <RepoAvatar login={r.avatar_login || (r.slug ? String(r.slug).split('/')[0] : '') || ''} owner={r.owner || 'unknown'} size={36} src={r.app_icon || ''} />
             <span class="repo-card-body">
               <span class="repo-card-title">
                 <strong>{r.name}</strong>
-                {#if r.slug && vis[1]}
-                  <span class="repo-vis pill {r.visibility === 'public' ? 'warn' : r.visibility === 'private' ? 'ok' : ''}"><Icon name={vis[0]} size={11} /> {vis[1]}</span>
-                {/if}
+                {#each hubs as hub}
+                  {@const vis = VIS[hub] ?? VIS.unknown}
+                  {#if vis[1]}
+                    <span class="repo-vis pill {hub === 'public' ? 'warn' : hub === 'private' ? 'ok' : ''}"><Icon name={vis[0]} size={11} /> {vis[1]}</span>
+                  {/if}
+                {/each}
               </span>
               <span class="muted-2 small">{r.slug ? `${r.host === 'github.com' ? '' : r.host + ' · '}${r.slug}` : 'No remote'} · {own}</span>
               <span class="muted small">{r.branch || '—'} · {r.last_push ? relativeTime(r.last_push) : r.last_commit ? relativeTime(r.last_commit) : '—'}</span>
@@ -124,7 +148,7 @@
             <Info align="right">
               <p class="small"><strong>{own}</strong>{latest(r) ? ` · ${relativeTime(latest(r))}` : ''}</p>
               <p class="mono small break">{r.path}</p>
-              {#each r.remotes as m}<p class="mono small break">{m.name}: {m.url}</p>{/each}
+              {#each remotesOf(r) as m}<p class="mono small break">{m.name}: {m.url}</p>{/each}
             </Info>
           </div>
         </div>
@@ -132,11 +156,15 @@
     </div>
   {/if}
 
-  <Card title="Look in another folder" icon="search" info="Folders like Desktop and Documents are only searched when you choose them, because macOS asks first." quiet collapsible collapsed={true}>
+  <Card title="Look in another folder" icon="folder" info="Folders like Desktop and Documents are only searched when you choose them, because macOS asks first. Leave blank and Search to rescan usual work folders." quiet collapsible collapsed={true}>
     <div class="row">
       <input class="grow-input" bind:value={folder} placeholder="For example ~/Desktop or ~/Documents/code" />
-      <ActionButton run={() => find(folder)} label="Search" kind="ghost" size="sm" disabled={!folder.trim()} doneLabel="Done" icon="search" />
+      <ActionButton run={() => find(folder.trim() || undefined)} label="Search" kind="ghost" size="sm" doneLabel="Done" />
     </div>
   </Card>
 {/if}
 {/if}
+
+<style>
+  .truncate-note { margin: 0 0 8px; }
+</style>

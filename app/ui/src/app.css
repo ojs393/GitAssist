@@ -209,7 +209,29 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 .hero-text { flex: 1; min-width: 0; }
 .hero-text h1 { margin: 0; font-size: 15px; font-weight: 680; letter-spacing: -0.02em; }
 .hero-text p { margin: 1px 0 0; color: var(--muted); font-size: 12px; }
-.hero-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.hero-kicker {
+  display: block;
+  margin: 0 0 1px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.hero-greet { margin: 2px 0 0 !important; color: var(--fg) !important; font-size: 13px !important; font-weight: 560; }
+.hero-meta { margin: 2px 0 0 !important; color: var(--muted) !important; font-size: 12px !important; line-height: 1.35; max-width: 42rem; }
+.hero-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.hero-actions .bare,
+.hero-actions .icon-btn.bare,
+.btn.bare {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.hero-actions .icon-btn.bare {
+  background: transparent;
+  color: var(--muted);
+}
+.hero-actions .icon-btn.bare:hover { color: var(--fg); background: var(--accent-softer); }
 .checked { margin: 6px auto 0; text-align: right; font-size: 11px; }
 .steps { list-style: none; padding: 0; margin: 8px auto 0; display: flex; flex-direction: column; gap: 4px; }
 .steps li { display: flex; gap: 6px; align-items: center; color: var(--ok); }
@@ -490,6 +512,18 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   .agent-row { grid-template-columns: 26px minmax(0, 1fr) 22px 0 minmax(88px, auto); }
   .agent-row > .pill { display: none; }
   .agent-rows.compact .agent-row { grid-template-columns: 22px minmax(0, 1fr) 18px 0 minmax(88px, auto); }
+}
+@media (max-width: 520px) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding: 0 8px; }
+  .brand span { display: none; }
+  .nav { gap: 2px; justify-content: flex-start; }
+  .nav-btn { padding: 0 8px; }
+  .hero { flex-wrap: wrap; gap: 8px; }
+  .hero h1 { font-size: 18px; }
+  .hero p { font-size: 12px; }
+  .status-bar { gap: 4px; padding: 4px; }
+  .status-label { font-size: 10.5px; }
+  .status-controls { gap: 4px; }
 }
 
 /* Repos */
@@ -835,8 +869,9 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   border-radius: 12px;
 }
 .topo-edge.passive { pointer-events: none; }
-.topo-node.hub .topo-label { max-width: 100px; font-weight: 650; }
+.topo-node.hub .topo-label { font-weight: 650; }
 .topology.repos { min-height: 0; }
+.topo-node.compact .topo-node-face { overflow: hidden; }
 .topo-badge {
   position: absolute;
   top: -1px;
@@ -852,6 +887,7 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 }
 .topo-badge.vis { right: -1px; }
 .topo-badge.pause { left: -1px; }
+.topo-node.compact .topo-badge { top: -2px; }
 .topo-label {
   position: absolute;
   left: 50%;
@@ -866,31 +902,34 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   line-height: 14px;
   color: var(--fg);
   /* Mask edges that stop at the name so strokes never show through the text. */
-  padding: 1px 6px;
+  padding: 1px 4px;
   border-radius: 4px;
   background: var(--panel-2);
+  pointer-events: none;
 }
 .topo-label.above { bottom: calc(100% + 4px); }
 .topo-label.below { top: calc(100% + 4px); }
-.topo-node.local .topo-label { max-width: 140px; }
-.topo-node.repo .topo-label,
-.topo-node.dest .topo-label { max-width: 110px; }
+.topo-node.compact .topo-label.below { top: calc(100% + 3px); }
 .topo-node.paused .topo-label { color: var(--muted); }
 .topo-sync {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 4px);
   transform: translateX(-50%);
-  font-size: 10px;
-  line-height: 12px;
+  font-size: 9px;
+  line-height: 11px;
   color: var(--muted);
   white-space: nowrap;
   z-index: 2;
-  padding: 0 4px;
+  padding: 0 3px;
   border-radius: 3px;
   background: var(--panel-2);
   font-variant-numeric: tabular-nums;
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.topo-node.compact .topo-sync { bottom: calc(100% + 2px); font-size: 8px; }
 .topo-pop-backdrop {
   position: fixed;
   inset: 0;
