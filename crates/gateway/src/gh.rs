@@ -435,6 +435,9 @@ fn log_entry(paths: &Paths, tab: Tab, outcome: &str, o: Option<&Outcome>, cfg: &
         if cfg.log_bodies {
             e.body = o.body.clone();
         }
+        log::enrich(&mut e, o.body.as_deref());
+    } else {
+        log::enrich(&mut e, None);
     }
     log::append(&paths.log_file, &e);
 }

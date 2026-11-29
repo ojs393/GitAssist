@@ -88,9 +88,11 @@ function hashCode(s) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [
-  { ts: now - 20, source: 'hook:commit-msg', tab: 'commit', outcome: 'fixed', rules: ['strip_trailers'], messages: ['GitAssist [commit] removed 2 co-author/attribution line(s).'], repo: '/home/user/code/northwind' },
-  { ts: now - 400, source: 'gh', tab: 'pr_create', outcome: 'blocked', rules: ['subject_max'], messages: ['GitAssist [pr_create] title is 91 chars; limit is 72. Shorten the title and retry.'], repo: '/home/user/code/harbor' },
-  { ts: now - 5000, source: 'hook:pre-commit', tab: 'ignore', outcome: 'fixed', rules: ['ignore'], messages: ['GitAssist [ignore] left .env out of this commit (personal public repo rules).'], repo: '/home/user/code/cedar' },
+  { ts: now - 20, source: 'hook:commit-msg', tab: 'commit', outcome: 'fixed', rules: ['strip_trailers'], messages: ['GitAssist [commit] removed 2 co-author/attribution line(s).'], repo: '/home/user/code/northwind', author: 'octo', agent: 'cursor', files: 4, additions: 62, deletions: 8 },
+  { ts: now - 120, source: 'gh', tab: 'pr_create', outcome: 'clean', rules: [], messages: ['GitAssist [pr_create] title looks good.'], repo: '/home/user/code/northwind', author: 'octo', files: 4, additions: 62, deletions: 8 },
+  { ts: now - 400, source: 'gh', tab: 'pr_create', outcome: 'blocked', rules: ['subject_max'], messages: ['GitAssist [pr_create] title is 91 chars; limit is 72. Shorten the title and retry.'], repo: '/home/user/code/harbor', author: 'octo', agent: 'claude' },
+  { ts: now - 800, source: 'gh', tab: 'merge', outcome: 'clean', rules: [], messages: ['GitAssist [merge] squash message ok.'], repo: '/home/user/code/harbor', author: 'octo' },
+  { ts: now - 5000, source: 'hook:pre-commit', tab: 'ignore', outcome: 'fixed', rules: ['ignore'], messages: ['GitAssist [ignore] left .env out of this commit (personal public repo rules).'], repo: '/home/user/code/cedar', author: 'octo', files: 1, additions: 0, deletions: 0 },
   { ts: now - 90000, source: 'setup', tab: '', outcome: 'fixed', rules: [], messages: ['Self-repair restored: git hooks.'], repo: '' },
 ];
 

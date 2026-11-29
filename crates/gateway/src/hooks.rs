@@ -119,6 +119,7 @@ fn entry_for(source: &str, tab: Tab, outcome: &Outcome, cfg: &Config) -> Entry {
     if cfg.log_bodies {
         e.body = outcome.body.clone();
     }
+    log::enrich(&mut e, outcome.body.as_deref());
     e
 }
 
@@ -150,6 +151,7 @@ fn prepare_commit_msg(args: &[String], cfg: &Config, paths: &Paths) -> Result<i3
             if n == 1 { "" } else { "s" }
         )];
         e.repo = git::toplevel().unwrap_or_default();
+        log::enrich(&mut e, Some(&stripped));
         log::append(&paths.log_file, &e);
     }
     Ok(0)
@@ -242,6 +244,8 @@ fn post_commit(cfg: &Config, paths: &Paths) -> Result<i32> {
         "GitAssist [commit] author {name} <{email}> replaced with your identity."
     )];
     e.repo = git::toplevel().unwrap_or_default();
+    e.author = id.author_name.trim().to_string();
+    log::enrich(&mut e, None);
     log::append(&paths.log_file, &e);
     Ok(0)
 }
