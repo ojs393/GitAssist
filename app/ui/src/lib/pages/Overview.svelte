@@ -7,12 +7,14 @@
   import ActionButton from '../ui/ActionButton.svelte';
   import RunsPanel from '../ui/RunsPanel.svelte';
   import Modal from '../ui/Modal.svelte';
+  import NeedsAttention from '../ui/NeedsAttention.svelte';
   import Setup from './Setup.svelte';
   import TopologyGraph from '../topology/TopologyGraph.svelte';
   import AddDestination from '../topology/AddDestination.svelte';
   import { encodeDestinationId } from '../topology/destinationId.js';
   import { enqueueTargetsWriteForRepo } from '../topology/targetsWriteQueue.js';
   import { isDestinationsGraphRepo, dedupeGraphRepos, takeRecentGraphRepos, expandReposForGraph, GRAPH_REPO_LIMIT } from '../topology/graphRepos.js';
+  import { buildAttentionAlerts } from '../needsAttention.js';
 
   let { config = $bindable(), onnavigate } = $props();
   let report = $state(null);
@@ -29,6 +31,8 @@
   let addRepo = $state(null);
   let addExisting = $state([]);
   let agentDetail = $state(null);
+  /** Setup item shown in the View popup from Needs attention. */
+  let setupDetail = $state(null);
 
   const inflightPause = new Set();
   let loadGen = 0;
@@ -193,26 +197,23 @@
   const AGENT = { current: ['ok', 'On'], stale: ['warn', 'Stale'], not_applied: ['idle', 'Off'], not_detected: ['muted', '—'] };
 
   const installed = $derived(report?.adapters.filter((a) => a.status !== 'not_detected') ?? []);
-  const problems = $derived(
-    report ? report.items.filter((i) => i.state === 'attention').length + installed.filter((a) => a.status !== 'current').length + report.repos.filter((r) => !r.connected).length : 0,
-  );
+  /** Open triage queues — separate from Status (Elevar pattern: only render when non-empty). */
+  const attentionAlerts = $derived(buildAttentionAlerts(report));
   const githubUser = $derived(
     String(config?.ignore?.github_user || report?.github_user || '').trim(),
   );
   const statusTone = $derived(
-    !report?.turned_on ? 'off' : !config.enabled ? 'paused' : problems ? 'warn' : 'ok',
+    !report?.turned_on ? 'off' : !config.enabled ? 'paused' : 'ok',
   );
   const statusTitle = $derived(
-    !report?.turned_on ? 'Off' : !config.enabled ? 'Paused' : problems ? 'Needs attention' : 'Working',
+    !report?.turned_on ? 'Off' : !config.enabled ? 'Paused' : 'Working',
   );
   const statusMeta = $derived(
     !report?.turned_on
       ? 'Set up once — works in every repo.'
       : !config.enabled
         ? 'Checks paused until you turn them back on.'
-        : problems
-          ? `${problems} item${problems === 1 ? '' : 's'} need a fix.`
-          : `Commits, pushes, PRs and issues checked${installed.length ? ` · ${installed.length} agents` : ''}.`,
+        : `Commits, pushes, PRs and issues checked${installed.length ? ` · ${installed.length} agents` : ''}.`,
   );
   function timeGreeting(user) {
     const h = new Date().getHours();
@@ -357,8 +358,27 @@
 {#if !report}
   <div class="loading"><span class="spinner"></span></div>
 {:else}
+  {#if attentionAlerts.length}
+    <NeedsAttention
+      alerts={attentionAlerts}
+      {onnavigate}
+      onfix={async (id) => { await api.install(id); }}
+      onapply={async (id) => { await api.jobStartApply(id); }}
+      onconnect={async (path) => { await api.connectRepo(path); }}
+      onpopup={(item) => {
+        if (item.popup === 'agent' && item.popupId) {
+          agentDetail = report.adapters.find((a) => a.id === item.popupId) ?? null;
+        } else if (item.popup === 'info' && item.popupId) {
+          setupDetail = report.items.find((i) => i.id === item.popupId) ?? null;
+        }
+      }}
+      onrefresh={refresh}
+      onfixall={fixAll}
+    />
+  {/if}
+
   <section class="hero status-hero {statusTone}">
-    <div class="hero-icon"><Icon name={statusTone === 'ok' ? 'shield-check' : statusTone === 'warn' ? 'shield-alert' : 'shield-off'} size={20} stroke={1.6} /></div>
+    <div class="hero-icon"><Icon name={statusTone === 'ok' ? 'shield-check' : 'shield-off'} size={20} stroke={1.6} /></div>
     <div class="hero-text">
       <span class="hero-kicker">Status</span>
       <h1>{statusTitle}</h1>
@@ -368,9 +388,7 @@
     <div class="hero-actions">
       {#if !report.turned_on}
         <button type="button" class="btn primary sm bare" onclick={() => (wizard = true)}><Icon name="rocket" size={13} /> Set up <span class="go"><Icon name="chevron-right" size={13} /></span></button>
-      {:else if problems && config.enabled}
-        <ActionButton run={fixAll} label="Fix all" icon="wrench" size="sm" doneLabel="Queued" onresult={refresh} go={true} />
-      {:else if report.turned_on}
+      {:else}
         <button type="button" class="btn ghost sm bare" onclick={() => onnavigate?.('activity')}><Icon name="activity" size={13} /> Activity</button>
       {/if}
       <button type="button" class="icon-btn bare" title="Check again" aria-label="Check again" onclick={refresh}><Icon name="refresh" size={14} /></button>
@@ -397,25 +415,6 @@
           </div>
         </div>
       {/each}
-    </section>
-  {/if}
-
-  {#if report.repos.some((r) => !r.connected)}
-    <section class="sheet" style="background:var(--accent-softer)">
-      <div class="sheet-head">
-        <div class="sheet-title"><Icon name="link" size={14} /> Own hooks</div>
-      </div>
-      <ul class="agent-rows compact">
-        {#each report.repos.filter((r) => !r.connected) as r}
-          <li class="agent-row">
-            <span class="agent-glyph"><Icon name="folder" size={13} /></span>
-            <span class="agent-name" title={r.path}>{name(r.path)}</span>
-            <span class="info-slot"></span>
-            <span class="pill bad">Open</span>
-            <span class="agent-action"><ActionButton run={() => api.connectRepo(r.path)} label="Connect" size="sm" doneLabel="Ok" onresult={refresh} go={true} /></span>
-          </li>
-        {/each}
-      </ul>
     </section>
   {/if}
 
@@ -553,6 +552,25 @@
         {:else if agentDetail.status !== 'not_detected'}
           <ActionButton run={() => api.jobStartApply(agentDetail.id)} label="Apply" size="sm" doneLabel="Queued" onresult={() => { agentDetail = null; refresh(); }} go={true} />
         {/if}
+      </div>
+    </div>
+  {/if}
+</Modal>
+
+<Modal open={!!setupDetail} onclose={() => (setupDetail = null)} title={setupDetail?.label || 'Setup'}>
+  {#if setupDetail}
+    <div class="agent-detail">
+      <p>{setupDetail.summary}</p>
+      {#each setupDetail.details ?? [] as d}
+        <p class="small muted">{d}</p>
+      {/each}
+      <div class="agent-detail-actions">
+        {#if setupDetail.state === 'attention'}
+          <ActionButton run={() => api.install(setupDetail.id)} label="Fix" size="sm" doneLabel="On" onresult={() => { setupDetail = null; refresh(); }} />
+        {/if}
+        <button type="button" class="btn ghost sm" onclick={() => { setupDetail = null; onnavigate?.('settings'); }}>
+          Open settings <span class="go"><Icon name="chevron-right" size={12} /></span>
+        </button>
       </div>
     </div>
   {/if}
