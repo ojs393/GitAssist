@@ -294,6 +294,23 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   text-transform: uppercase;
   color: var(--muted-2);
 }
+.status-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.status-line .status-greet {
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.status-sep { color: var(--muted-2); font-weight: 500; }
 .hero-greet { margin: 2px 0 0 !important; color: var(--fg) !important; font-size: 13px !important; font-weight: 560; }
 .hero-meta { margin: 2px 0 0 !important; color: var(--muted) !important; font-size: 12px !important; line-height: 1.35; max-width: 42rem; }
 .hero-actions { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -842,19 +859,18 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
   }
 
   .repo-card-actions {
-    position: static;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+  }
+  .repo-card-foot {
+    flex-wrap: wrap;
+  }
+  .repo-card-foot .action,
+  .repo-card-foot .action .btn {
     width: 100%;
-    padding: 0 0 8px;
-    justify-content: stretch;
   }
-  .repo-card-actions .action {
-    flex: 1 1 auto;
-    align-items: stretch;
-  }
-  .repo-card-actions .action .btn {
-    width: 100%;
-  }
-  .repo-card .go { margin-right: 0; }
+  .repo-card .go { margin-right: 22px; }
 
   .agent-detail-actions {
     display: flex;
@@ -1063,6 +1079,20 @@ pre.tpl { margin: 6px 0 0; padding: 8px 10px; background: var(--code); border-ra
 .repo-card-actions {
   position: absolute; top: 6px; right: 8px;
   display: flex; align-items: center; gap: 4px; z-index: 2;
+}
+.repo-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--panel);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.repo-card-wrap.has-link > .repo-card {
+  border-radius: var(--radius) var(--radius) 0 0;
+  min-height: 88px;
 }
 .repo-card .go { margin-right: 22px; }
 .repo-vis {

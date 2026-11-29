@@ -81,6 +81,11 @@ const REPOS = FAKE.map((f, i) => {
   };
 });
 
+function hashCode(s) {
+  let h = 0;
+  for (let i = 0; i < String(s).length; i++) h = (Math.imul(31, h) + String(s).charCodeAt(i)) | 0;
+  return h;
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [
   { ts: now - 20, source: 'hook:commit-msg', tab: 'commit', outcome: 'fixed', rules: ['strip_trailers'], messages: ['GitAssist [commit] removed 2 co-author/attribution line(s).'], repo: '/home/user/code/northwind' },
@@ -201,17 +206,27 @@ const handlers = {
     return hit ? structuredClone(hit) : { repo_path: path, default_target: null, targets: [] };
   },
   targets_save: ({ path, data }) => {
-    const key = Object.keys(targetsByKey).find((k) => targetsByKey[k].repo_path === path);
-    if (!key) throw `no targets file for ${path}`;
+    let key = Object.keys(targetsByKey).find((k) => targetsByKey[k].repo_path === path);
+    if (!key) {
+      key = Math.abs(hashCode(path)).toString(16).slice(0, 12);
+    }
     const next = structuredClone(data);
     next.repo_path = path;
     targetsByKey[key] = next;
     return [];
   },
-  targets_list_all: () =>
-    Object.entries(targetsByKey).flatMap(([repo_key, data]) =>
-      (data.targets ?? []).map((target) => ({ repo_path: data.repo_path, repo_key, target: structuredClone(target) })),
-    ),
+  targets_list_all: (args = {}) => {
+    const pathsIn = args.pathsIn ?? args.paths_in;
+    const want = Array.isArray(pathsIn) && pathsIn.length ? new Set(pathsIn) : null;
+    return Object.entries(targetsByKey).flatMap(([repo_key, data]) => {
+      if (want && !want.has(data.repo_path)) return [];
+      return (data.targets ?? []).map((target) => ({
+        repo_path: data.repo_path,
+        repo_key,
+        target: structuredClone(target),
+      }));
+    });
+  },
   repo_work: () => ({
     ahead: 2, behind: 1, dirty: 0, staged: 0, additions: 4, deletions: 1,
     branch: 'feat/demo', upstream: 'origin/feat/demo', files: [],

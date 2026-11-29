@@ -15,6 +15,7 @@
   import { enqueueTargetsWriteForRepo } from '../topology/targetsWriteQueue.js';
   import { isDestinationsGraphRepo, dedupeGraphRepos, takeRecentGraphRepos, expandReposForGraph, GRAPH_REPO_LIMIT } from '../topology/graphRepos.js';
   import { buildAttentionAlerts } from '../needsAttention.js';
+  import { buildImportedTargets, importableRemotes } from '../topology/importTargets.js';
 
   let { config = $bindable(), onnavigate } = $props();
   let report = $state(null);
@@ -30,7 +31,6 @@
   let addOpen = $state(false);
   let addRepo = $state(null);
   let addExisting = $state([]);
-  let agentDetail = $state(null);
   /** Setup item shown in the View popup from Needs attention. */
   let setupDetail = $state(null);
 
@@ -75,6 +75,29 @@
     try {
       rows = (await api.targetsListAll(paths)) ?? [];
       if (gen !== loadGen || seenPause !== pauseGen) return;
+      // Seed publish destinations from remotes once (same as RepoDetail).
+      let seeded = false;
+      for (const repo of graphable) {
+        if (!repo?.path || !repo.remotes?.length) continue;
+        const existing = rows.filter((r) => r.repo_path === repo.path).map((r) => r.target).filter(Boolean);
+        const missing = importableRemotes(repo, existing);
+        if (!missing.length) continue;
+        const created = buildImportedTargets(repo, existing, missing);
+        await enqueueTargetsWriteForRepo({ path: repo.path, key: rows.find((r) => r.repo_path === repo.path)?.repo_key }, async () => {
+          const fresh = await api.targetsGet(repo.path);
+          await api.targetsSave(repo.path, {
+            ...(fresh ?? {}),
+            repo_path: repo.path,
+            default_target: fresh?.default_target ?? null,
+            targets: [...(fresh?.targets ?? []), ...created],
+          });
+        });
+        seeded = true;
+      }
+      if (seeded) {
+        rows = (await api.targetsListAll(paths)) ?? rows;
+        if (gen !== loadGen || seenPause !== pauseGen) return;
+      }
       topoError = '';
     } catch (e) {
       if (gen !== loadGen) return;
@@ -367,7 +390,7 @@
       onconnect={async (path) => { await api.connectRepo(path); }}
       onpopup={(item) => {
         if (item.popup === 'agent' && item.popupId) {
-          agentDetail = report.adapters.find((a) => a.id === item.popupId) ?? null;
+          onnavigate?.(`agent/${item.popupId}`);
         } else if (item.popup === 'info' && item.popupId) {
           setupDetail = report.items.find((i) => i.id === item.popupId) ?? null;
         }
@@ -381,8 +404,11 @@
     <div class="hero-icon"><Icon name={statusTone === 'ok' ? 'shield-check' : 'shield-off'} size={20} stroke={1.6} /></div>
     <div class="hero-text">
       <span class="hero-kicker">Status</span>
-      <h1>{statusTitle}</h1>
-      <p class="hero-greet">{timeGreeting(githubUser)}</p>
+      <h1 class="status-line">
+        <span>{statusTitle}</span>
+        <span class="status-sep" aria-hidden="true">·</span>
+        <span class="status-greet">{timeGreeting(githubUser)}</span>
+      </h1>
       <p class="hero-meta">{statusMeta}</p>
     </div>
     <div class="hero-actions">
@@ -478,7 +504,7 @@
             {:else}
               <ActionButton run={() => api.jobStartApply(a.id)} label="Apply" size="sm" doneLabel="Queued" onresult={refresh} go={true} />
             {/if}
-            <button type="button" class="icon-btn sm" title="View {a.name} details" aria-label="View {a.name} details" onclick={() => (agentDetail = a)}>
+            <button type="button" class="icon-btn sm" title="Open {a.name}" aria-label="Open {a.name}" onclick={() => onnavigate?.(`agent/${a.id}`)}>
               <Icon name="chevron-right" size={14} />
             </button>
           </span>
@@ -516,46 +542,6 @@
   onsave={saveAdded}
   onclose={() => (addOpen = false)}
 />
-
-<Modal open={!!agentDetail} onclose={() => (agentDetail = null)} title={agentDetail?.name || 'Agent'}>
-  {#if agentDetail}
-    {@const st = AGENT[agentDetail.status] ?? ['muted', '—']}
-    <div class="agent-detail">
-      <div class="agent-detail-status">
-        <span class="agent-glyph"><Icon name={'agent-' + agentDetail.id} size={16} /></span>
-        <span class="pill {st[0]}">{st[1]}</span>
-      </div>
-      {#if agentDetail.files?.length}
-        <p class="muted small">Files GitAssist manages</p>
-        <ul class="agent-detail-list">
-          {#each agentDetail.files as f}<li class="mono small break">{f}</li>{/each}
-        </ul>
-      {/if}
-      {#if agentDetail.manual?.length}
-        <p class="muted small">Manual steps</p>
-        <ol class="agent-detail-list">
-          {#each agentDetail.manual as m}<li class="small">{m}</li>{/each}
-        </ol>
-      {/if}
-      {#if agentDetail.limits?.length}
-        <p class="muted small">Limits</p>
-        <ul class="agent-detail-list">
-          {#each agentDetail.limits as l}<li class="small">{l}</li>{/each}
-        </ul>
-      {/if}
-      {#if !agentDetail.files?.length && !agentDetail.manual?.length && !agentDetail.limits?.length}
-        <p class="muted small">No extra details for this agent yet.</p>
-      {/if}
-      <div class="agent-detail-actions">
-        {#if agentDetail.status === 'current'}
-          <ActionButton run={() => api.removeAdapter(agentDetail.id)} label="Remove" kind="ghost" size="sm" doneLabel="Ok" onresult={() => { agentDetail = null; refresh(); }} />
-        {:else if agentDetail.status !== 'not_detected'}
-          <ActionButton run={() => api.jobStartApply(agentDetail.id)} label="Apply" size="sm" doneLabel="Queued" onresult={() => { agentDetail = null; refresh(); }} go={true} />
-        {/if}
-      </div>
-    </div>
-  {/if}
-</Modal>
 
 <Modal open={!!setupDetail} onclose={() => (setupDetail = null)} title={setupDetail?.label || 'Setup'}>
   {#if setupDetail}

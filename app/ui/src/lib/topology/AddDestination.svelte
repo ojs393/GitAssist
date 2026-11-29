@@ -72,7 +72,7 @@
   {:else}
     <div class="import-list" role="group" aria-label="Remotes to import">
       {#each candidates as r (r.name)}
-        {@const role = roleForRemote(r)}
+        {@const role = roleForRemote(r, repo)}
         <button
           type="button"
           class="import-row"

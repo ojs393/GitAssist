@@ -4,6 +4,8 @@ import {
   blankTarget,
   importableRemotes,
   buildImportedTargets,
+  roleForRemote,
+  githubOwnerFromUrl,
 } from '../src/lib/topology/importTargets.js';
 
 const repo = {
@@ -76,4 +78,12 @@ test('repo visibility does not apply to a remote with none', () => {
   const made = buildImportedTargets(mixed, [], mixed.remotes, 9);
   assert.equal(made[0].role, 'public');
   assert.equal(made[1].role, 'custom');
+});
+
+test('org remote URLs become organization destinations', () => {
+  assert.equal(githubOwnerFromUrl('git@github.com:OliWoods-Org/GitAssist.git'), 'OliWoods-Org');
+  assert.equal(
+    roleForRemote({ name: 'org', url: 'https://github.com/OliWoods-Org/GitAssist.git' }),
+    'organization',
+  );
 });

@@ -9,6 +9,7 @@
   import AddDestination from '../topology/AddDestination.svelte';
   import { encodeDestinationId } from '../topology/destinationId.js';
   import { enqueueTargetsWriteForRepo } from '../topology/targetsWriteQueue.js';
+  import { buildImportedTargets, importableRemotes } from '../topology/importTargets.js';
   import { relativeTime } from '../diff.js';
 
   let { repo, onback, onnavigate, initialTab = 'work', globalConfig = $bindable(), tabs = [] } = $props();
@@ -106,14 +107,35 @@
     addOpen = false;
     error = '';
     try {
-      const [t, w, ov, rows] = await Promise.all([
+      let [t, w, ov, rows] = await Promise.all([
         api.targetsGet(path),
         api.repoWork(path).catch(() => null),
         api.overridesGet(path).catch(() => ({ tabs: {} })),
         api.targetsListAll([path]).catch(() => []),
       ]);
       if (gen !== loadGen) return;
-      targets = t?.targets ? t : { ...t, targets: [] };
+
+      // Remotes are not destinations until imported — seed once so a push
+      // with origin/org shows up on the graph without a manual Add.
+      let doc = t?.targets ? t : { ...(t || {}), repo_path: path, targets: [] };
+      const existing = doc.targets ?? [];
+      const missing = importableRemotes(repo, existing);
+      if (missing.length) {
+        const created = buildImportedTargets(repo, existing, missing);
+        doc = {
+          ...doc,
+          repo_path: path,
+          default_target: doc.default_target ?? null,
+          targets: [...existing, ...created],
+        };
+        await enqueueTargetsWriteForRepo({ path, key: rows?.[0]?.repo_key }, async () => {
+          await api.targetsSave(path, doc);
+        });
+        rows = (await api.targetsListAll([path]).catch(() => [])) ?? rows;
+        if (gen !== loadGen) return;
+      }
+
+      targets = doc;
       work = w;
       overridePath = path;
       const key = rows?.[0]?.repo_key || '';

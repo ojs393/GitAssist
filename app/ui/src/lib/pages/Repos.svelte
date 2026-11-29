@@ -136,7 +136,17 @@
       {#each shown as r (r.path)}
         {@const own = OWNER[r.owner] ?? OWNER.unknown}
         {@const hubs = Array.isArray(r.graph_hubs) && r.graph_hubs.length ? r.graph_hubs : (r.visibility === 'public' || r.visibility === 'private' ? [r.visibility] : [])}
-        <div class="repo-card-wrap">
+        <div class="repo-card-wrap" class:has-link={r.local_hooks_path && !r.connected}>
+          <div class="repo-card-actions">
+            <Info align="right">
+              <p class="small"><strong>{own}</strong>{latest(r) ? ` · ${relativeTime(latest(r))}` : ''}</p>
+              <p class="mono small break">{r.path}</p>
+              {#each remotesOf(r) as m}<p class="mono small break">{m.name}: {m.url}</p>{/each}
+              {#if r.local_hooks_path && !r.connected}
+                <p class="small">Own hooks (Husky/lefthook). <strong>Use GitAssist</strong> points git at GitAssist so commits are checked.</p>
+              {/if}
+            </Info>
+          </div>
           <button type="button" class="repo-card" onclick={() => (selected = r)}>
             <RepoAvatar login={r.avatar_login || (r.slug ? String(r.slug).split('/')[0] : '') || ''} owner={r.owner || 'unknown'} size={36} src={r.app_icon || ''} />
             <span class="repo-card-body">
@@ -154,16 +164,18 @@
             </span>
             <span class="go"><Icon name="chevron-right" size={14} /></span>
           </button>
-          <div class="repo-card-actions">
-            {#if r.local_hooks_path && !r.connected}
-              <ActionButton run={async () => { await api.connectRepo(r.path); repos = await api.repos(); }} label="Connect" size="sm" doneLabel="Ok" go={true} />
-            {/if}
-            <Info align="right">
-              <p class="small"><strong>{own}</strong>{latest(r) ? ` · ${relativeTime(latest(r))}` : ''}</p>
-              <p class="mono small break">{r.path}</p>
-              {#each remotesOf(r) as m}<p class="mono small break">{m.name}: {m.url}</p>{/each}
-            </Info>
-          </div>
+          {#if r.local_hooks_path && !r.connected}
+            <div class="repo-card-foot">
+              <span class="muted small">Own hooks — not checked yet</span>
+              <ActionButton
+                run={async () => { await api.connectRepo(r.path); repos = await api.repos(); }}
+                label="Use GitAssist"
+                size="sm"
+                doneLabel="Linked"
+                go={true}
+              />
+            </div>
+          {/if}
         </div>
       {/each}
     </div>

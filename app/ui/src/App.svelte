@@ -14,7 +14,13 @@
   import Activity from './lib/pages/Activity.svelte';
   import LocalDetail from './lib/pages/LocalDetail.svelte';
   import DestinationDetail from './lib/pages/DestinationDetail.svelte';
+  import AgentDetail from './lib/pages/AgentDetail.svelte';
   import { parseDestinationHash } from './lib/topology/destinationId.js';
+
+  function parseAgentHash(hash) {
+    const m = /^agent\/([^/]+)$/.exec(hash || '');
+    return m ? { agentId: decodeURIComponent(m[1]) } : null;
+  }
 
   let config = $state(null);
   let tabs = $state([]);
@@ -40,6 +46,8 @@
     if (section === 'local') return { kind: 'local' };
     const d = parseDestinationHash(section);
     if (d) return { kind: 'destination', ...d };
+    const a = parseAgentHash(section);
+    if (a) return { kind: 'agent', ...a };
     return { kind: 'section', id: section || 'overview' };
   }
 
@@ -235,6 +243,10 @@
       {:else if route.kind === 'destination'}
         {#key `${route.repoKey}/${route.targetId}`}
           <DestinationDetail repoKey={route.repoKey} targetId={route.targetId} onback={() => go('overview')} />
+        {/key}
+      {:else if route.kind === 'agent'}
+        {#key route.agentId}
+          <AgentDetail agentId={route.agentId} {tabs} onnavigate={go} onback={() => go('overview')} />
         {/key}
       {:else if section === 'overview'}
         <Overview bind:config onnavigate={go} />

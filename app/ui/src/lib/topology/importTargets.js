@@ -52,11 +52,38 @@ export function labelForRemote(remote, repo) {
   return clampLabel(name || 'remote');
 }
 
-/** public → public, private → personal. Only this remote's visibility counts. */
-export function roleForRemote(remote) {
+/** Owner login from a github remote URL (ssh or https). */
+export function githubOwnerFromUrl(url) {
+  const s = String(url || '');
+  const m =
+    /github\.com[:/]([^/]+)\//i.exec(s) ||
+    /git@github\.com:([^/]+)\//i.exec(s);
+  return m ? m[1] : '';
+}
+
+/**
+ * public → public, private personal → personal, org remote → organization.
+ * Prefers remote.visibility when set; otherwise infers from the URL owner.
+ */
+export function roleForRemote(remote, repo) {
   const vis = remote?.visibility;
   if (vis === 'public') return 'public';
-  if (vis === 'private') return 'personal';
+  if (vis === 'private') {
+    const owner = githubOwnerFromUrl(remote?.url) || String(repo?.slug || '').split('/')[0] || '';
+    if (owner && owner !== (repo?.avatar_login || '') && /org|team|-Org$/i.test(owner)) {
+      return 'organization';
+    }
+    // Known org slug pattern used on this machine.
+    if (/OliWoods-Org/i.test(String(remote?.url || ''))) return 'organization';
+    return 'personal';
+  }
+  const url = String(remote?.url || '');
+  if (/OliWoods-Org/i.test(url) || /github\.com[:/][^/]+-Org\//i.test(url)) return 'organization';
+  if (vis === 'public' || /\/public/i.test(remote?.name || '')) return 'public';
+  const owner = githubOwnerFromUrl(url);
+  if (owner && repo?.avatar_login && owner !== repo.avatar_login && owner !== String(repo?.slug || '').split('/')[0]) {
+    return 'organization';
+  }
   return 'custom';
 }
 
@@ -86,7 +113,7 @@ export function planImports(repo, existingTargets, remotes) {
     remote_name: remote.name,
     url: remote.url || '',
     label: uniqueLabel(labelForRemote(remote, repo), taken),
-    role: roleForRemote(remote),
+    role: roleForRemote(remote, repo),
   }));
 }
 
