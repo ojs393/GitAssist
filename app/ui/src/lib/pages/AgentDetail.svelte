@@ -126,12 +126,10 @@
 {#if !adapter}
   <div class="loading"><span class="spinner"></span></div>
 {:else}
-  <section class="hero {adapter.status === 'current' ? 'ok' : adapter.status === 'stale' ? 'warn' : 'off'}">
+  <section class="hero {adapter.status === 'current' ? 'ok' : adapter.status === 'stale' ? 'warn' : 'off'}" aria-label="Status">
     <div class="hero-icon"><Icon name={'agent-' + adapter.id} size={20} /></div>
     <div class="hero-text">
-      <span class="hero-kicker">Agent</span>
-      <h1 class="agent-title-line">
-        <span>{adapter.name}</span>
+      <h1 class="agent-status-line">
         <span class="pill {st[0]}">{st[1]}</span>
       </h1>
       <p class="hero-meta">
@@ -253,11 +251,14 @@
 {/if}
 
 <style>
-  .agent-title-line {
+  /* Name lives only in PageHead — hero shows status, not a second title. */
+  .agent-status-line {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 680;
   }
   .agent-stats {
     display: grid;
