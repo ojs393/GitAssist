@@ -34,7 +34,7 @@
 
   const ABOUT = {
     commit: 'Every git commit on this machine, typed by you or run by any agent.',
-    docs_commit: 'Commits where every changed file matches your docs patterns (Defaults → Docs commits).',
+    docs_commit: 'Commits where every changed file matches your docs patterns — README, docs/, wiki/, *.md (Defaults → Docs commits).',
     merge: 'Merge and squash commits, plus the subject and body of gh pr merge.',
     pr_create: 'Title and description of new pull requests (gh pr create).',
     pr_update: 'Edits to an existing pull request (gh pr edit).',

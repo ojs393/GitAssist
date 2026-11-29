@@ -128,7 +128,12 @@ pub struct Docs {
 impl Default for Docs {
     fn default() -> Self {
         Self {
-            patterns: vec!["*.md".into(), "docs/**".into(), "README*".into()],
+            patterns: vec![
+                "*.md".into(),
+                "docs/**".into(),
+                "wiki/**".into(),
+                "README*".into(),
+            ],
         }
     }
 }
@@ -223,6 +228,8 @@ impl Default for IgnoreConfig {
                 "*.keystore",
                 "credentials.json",
                 "secrets.*",
+                "*.secret",
+                "*.secrets",
             ]),
             private: Vec::new(),
         }

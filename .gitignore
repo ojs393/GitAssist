@@ -91,7 +91,10 @@ id_rsa*
 id_ed25519*
 credentials.json
 secrets.*
+*.secret
+*.secrets
 .gitassist.local.toml
+app/src-tauri/Info.plist.additions
 
 # Local GitAssist runtime (never ship user machine data)
 **/Application Support/GitAssist/

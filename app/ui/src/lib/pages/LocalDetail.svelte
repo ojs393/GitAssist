@@ -9,7 +9,7 @@
   // Commit-message sections only. The Rules editor stays on its own pages.
   const RULES = [
     { id: 'commit', about: 'Every git commit on this machine, typed by you or run by any agent.' },
-    { id: 'docs_commit', about: 'Commits where every changed file matches your docs patterns.' },
+    { id: 'docs_commit', about: 'Commits where every changed file matches your docs patterns (README, docs/, wiki/, *.md).' },
     { id: 'merge', about: 'Merge and squash commits, plus the subject and body of gh pr merge.' },
   ];
   const FALLBACK = {

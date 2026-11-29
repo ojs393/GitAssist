@@ -86,7 +86,7 @@
               data-testid="needs-attention-toggle-{a.key}"
               onclick={() => toggle(a.key)}
             >
-              <Icon name="chevron-right" size={14} />
+              <Icon name={open ? 'chevron-up' : 'chevron'} size={14} />
             </button>
           </div>
           {#if open}
@@ -209,8 +209,8 @@
     color: var(--warn);
   }
   .needs-rail.critical .needs-badge { background: var(--bad-soft); color: var(--bad); }
-  .needs-chevron { transition: transform 0.15s ease; }
-  .needs-chevron.open { transform: rotate(90deg); }
+  .needs-chevron { color: var(--muted); }
+  .needs-chevron.open { color: var(--accent); }
   .needs-panel {
     margin: 0 0 4px 4px;
     padding: 4px 0 4px 10px;

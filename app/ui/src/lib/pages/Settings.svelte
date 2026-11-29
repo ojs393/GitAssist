@@ -76,7 +76,7 @@
       <Field label="Add to every commit" info="For example your own Co-authored-by or Signed-off-by." stacked>
         <ChipList mono items={g.trailers.add} empty="Nothing added" placeholder={'Signed-off-by: You <email>'} onchange={(v) => (config.global.trailers.add = v)} />
       </Field>
-      <Field label="Docs commits are" info="A commit counts as a docs commit when every changed file matches one of these." stacked>
+      <Field label="Docs commits are" info="A commit counts as docs (README, docs/, wiki/, *.md) when every changed file matches one of these." stacked>
         <ChipList mono items={g.docs.patterns} onchange={(v) => (config.global.docs.patterns = v)} />
       </Field>
     </Card>

@@ -422,16 +422,9 @@
     flex-wrap: wrap;
   }
   .work-strip.tight { margin: 0; }
-  .topo-stage { display: flex; flex-direction: column; gap: 6px; }
-  .topo-hint { margin: 0; }
   .topo-canvas {
-    position: relative;
     height: clamp(260px, 48vh, 640px);
     min-height: 240px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel-2);
-    overflow: hidden;
   }
   @media (max-width: 720px) {
     .topo-canvas {

@@ -481,7 +481,10 @@
   <details class="sheet agents-fold" open>
     <summary class="sheet-head">
       <div class="sheet-title"><Icon name="sparkle" size={14} /> Agents</div>
-      <span class="muted-2 small">{installed.length}/{report.adapters.length}</span>
+      <span class="fold-meta">
+        <span class="muted-2 small">{installed.length}/{report.adapters.length}</span>
+        <span class="fold-chevron" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
+      </span>
     </summary>
     <div class="agents-sync">
       <ActionButton run={syncAll} label={syncing ? 'Syncing' : 'Sync'} icon="refresh" size="sm" kind="ghost" doneLabel="Synced" onresult={refresh} disabled={syncing} />
@@ -563,17 +566,9 @@
 </Modal>
 
 <style>
-  .topo-stage { display: flex; flex-direction: column; gap: 6px; }
-  .topo-hint { margin: 0; }
   .topo-canvas {
-    position: relative;
     height: clamp(280px, 52vh, 680px);
     min-height: 260px;
-    margin: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel-2);
-    overflow: hidden;
   }
   .topo-canvas.tall {
     height: clamp(320px, 58vh, 760px);
@@ -620,13 +615,18 @@
     min-height: 0;
     overflow-y: auto;
   }
-  .agents-fold > summary { cursor: pointer; list-style: none; }
-  .agents-fold > summary::-webkit-details-marker { display: none; }
   .agents-sync { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  .agent-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
   .agent-detail-actions {
     display: flex;
-    gap: 6px;
+    justify-content: flex-end;
+    gap: 8px;
     flex-wrap: wrap;
+    margin-top: 4px;
   }
   @media (max-width: 520px) {
     .agents-sync {
@@ -679,9 +679,4 @@
   }
   .pick-row:hover { background: var(--accent-softer); }
   .pick-row strong { font-size: 12.5px; }
-  .agent-detail { display: flex; flex-direction: column; gap: 10px; }
-  .agent-detail-status { display: flex; align-items: center; gap: 10px; }
-  .agent-detail-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-  .agent-detail-list:not(ol) { list-style: disc; }
-  .agent-detail-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 </style>
