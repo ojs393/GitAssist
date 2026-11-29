@@ -88,4 +88,9 @@ describe('local work normalization', () => {
     assert.equal(nameOf('/Users/me/code/GitAssist'), 'GitAssist');
     assert.equal(LOCAL_WORK_BATCH, 40);
   });
+
+  it('UI batch cap matches the Rust IPC cap documented in pathutil', () => {
+    // Keep in sync with app/src-tauri/src/pathutil.rs MAX_REPO_BATCH.
+    assert.equal(LOCAL_WORK_BATCH, 40);
+  });
 });

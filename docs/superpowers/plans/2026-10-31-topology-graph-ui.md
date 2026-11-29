@@ -1,5 +1,7 @@
 # Topology Graph UI Implementation Plan
 
+> **Status (2026-11-29):** Implemented on `main`. Destinations graph, `#local` / `#destination/…` routes, LocalDetail, DestinationDetail, edge pause, AddDestination, layout tests, and hub/local-work UI polish are shipped. Checkbox steps below are historical; do not re-run as a greenfield plan unless deliberately revisiting the feature.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace Overview cards and Repo Detail Work/Publish lists with an animated local→destination topology, dedicated local/destination detail pages, edge pause, and obvious multi-remote import — without losing TargetsModal capabilities or inventing auto-created targets.

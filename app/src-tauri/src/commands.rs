@@ -315,18 +315,14 @@ pub async fn clear_activity() -> CmdResult<()> {
     .await
 }
 
-fn expand(p: &str) -> PathBuf {
-    let p = p.trim();
-    match (p.strip_prefix("~/"), directories::BaseDirs::new()) {
-        (Some(rest), Some(b)) => b.home_dir().join(rest),
-        _ => PathBuf::from(p),
-    }
+fn expand(p: &str) -> CmdResult<PathBuf> {
+    crate::pathutil::expand(p)
 }
 
 #[tauri::command]
 pub async fn scan_repos(root: String) -> CmdResult<Vec<RepoStatus>> {
     blocking(move || {
-        let root = expand(&root);
+        let root = expand(&root)?;
         if !root.is_dir() {
             return Err("That folder doesn't exist".into());
         }
@@ -343,7 +339,8 @@ pub async fn scan_repos(root: String) -> CmdResult<Vec<RepoStatus>> {
 pub async fn connect_repo(path: String) -> CmdResult<()> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        repos::connect(Path::new(&path), &paths).map_err(err)
+        let repo = expand(&path)?;
+        repos::connect(&repo, &paths).map_err(err)
     })
     .await
 }
@@ -352,7 +349,8 @@ pub async fn connect_repo(path: String) -> CmdResult<()> {
 pub async fn disconnect_repo(path: String) -> CmdResult<()> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        repos::disconnect(Path::new(&path), &paths).map_err(err)
+        let repo = expand(&path)?;
+        repos::disconnect(&repo, &paths).map_err(err)
     })
     .await
 }
@@ -528,7 +526,7 @@ pub async fn repos_discover(root: Option<String>) -> CmdResult<Vec<RepoView>> {
         let (paths, env) = ctx()?;
         let roots = match root.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
             Some(r) => {
-                let p = expand(r);
+                let p = expand(r)?;
                 if !p.is_dir() {
                     return Err("That folder doesn't exist".into());
                 }
@@ -549,7 +547,7 @@ pub async fn repos_discover(root: Option<String>) -> CmdResult<Vec<RepoView>> {
 pub async fn targets_get(path: String) -> CmdResult<RepoTargets> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        let repo = expand(&path);
+        let repo = expand(&path)?;
         Ok(targets::load(&paths, &repo))
     })
     .await
@@ -559,7 +557,7 @@ pub async fn targets_get(path: String) -> CmdResult<RepoTargets> {
 pub async fn targets_save(path: String, data: RepoTargets) -> CmdResult<Vec<String>> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        let repo = expand(&path);
+        let repo = expand(&path)?;
         targets::save(&paths, &repo, &data).map_err(err)?;
         let notes = targets::ensure_remotes(&repo, &data).map_err(err)?;
         // Refresh Cursor/repo rule so agents see the new targets.
@@ -592,7 +590,8 @@ pub async fn targets_get_by_key(key: String) -> CmdResult<Option<RepoTargets>> {
 pub async fn targets_list_all(paths_in: Vec<String>) -> CmdResult<Vec<targets::DestinationRow>> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        let repos: Vec<PathBuf> = paths_in.iter().map(|p| expand(p)).collect();
+        let batch = crate::pathutil::expand_repo_batch(paths_in)?;
+        let repos: Vec<PathBuf> = batch.into_iter().map(|(_, p)| p).collect();
         targets::list_all(&paths, &repos).map_err(err)
     })
     .await
@@ -602,7 +601,7 @@ pub async fn targets_list_all(paths_in: Vec<String>) -> CmdResult<Vec<targets::D
 pub async fn targets_push(path: String, which: String) -> CmdResult<PublishReport> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        let repo = expand(&path);
+        let repo = expand(&path)?;
         let cfg = Config::load(&paths.config_file).map_err(err)?;
         let report = if which.trim() == "--all" || which.trim() == "all" {
             publish::publish(&paths, &repo, &cfg, Selection::All).map_err(err)?
@@ -617,7 +616,7 @@ pub async fn targets_push(path: String, which: String) -> CmdResult<PublishRepor
 #[tauri::command]
 pub async fn repo_work(path: String) -> CmdResult<gitassist_gateway::work::WorkStatus> {
     blocking(move || {
-        let repo = expand(&path);
+        let repo = expand(&path)?;
         gitassist_gateway::work::status(&repo).map_err(err)
     })
     .await
@@ -630,7 +629,14 @@ pub async fn repo_work_remote(
     branch: String,
 ) -> CmdResult<gitassist_gateway::work::RemoteSync> {
     blocking(move || {
-        let repo = expand(&path);
+        let repo = expand(&path)?;
+        // Remote/branch are passed as git argv (never a shell string); still reject junk.
+        if remote.contains('\0') || branch.contains('\0') || remote.is_empty() || branch.is_empty() {
+            return Err("remote or branch is invalid".into());
+        }
+        if remote.len() > 256 || branch.len() > 256 {
+            return Err("remote or branch is too long".into());
+        }
         gitassist_gateway::work::status_vs_remote(&repo, &remote, &branch).map_err(err)
     })
     .await
@@ -639,16 +645,26 @@ pub async fn repo_work_remote(
 #[tauri::command]
 pub async fn repos_work_summaries(paths_in: Vec<String>) -> CmdResult<Vec<(String, gitassist_gateway::work::WorkStatus)>> {
     blocking(move || {
-        use std::sync::mpsc;
+        use std::sync::{mpsc, Arc, Mutex};
         use std::thread;
 
-        // Probe repos in parallel — sequential git status was hanging the Local work list.
+        let batch = crate::pathutil::expand_repo_batch(paths_in)?;
+        let n = batch.len();
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        let queue = Arc::new(Mutex::new(batch.into_iter().collect::<std::collections::VecDeque<_>>()));
         let (tx, rx) = mpsc::channel();
-        let n = paths_in.len();
-        for p in paths_in {
+        let workers = n.min(crate::pathutil::MAX_REPO_THREADS).max(1);
+        for _ in 0..workers {
+            let queue = Arc::clone(&queue);
             let tx = tx.clone();
-            thread::spawn(move || {
-                let repo = expand(&p);
+            thread::spawn(move || loop {
+                let next = match queue.lock() {
+                    Ok(mut q) => q.pop_front(),
+                    Err(_) => break,
+                };
+                let Some((p, repo)) = next else { break };
                 let mut w = gitassist_gateway::work::summary(&repo);
                 w.files.clear();
                 let _ = tx.send((p, w));
@@ -671,7 +687,8 @@ pub async fn repos_work_summaries(paths_in: Vec<String>) -> CmdResult<Vec<(Strin
 pub async fn overrides_get(path: String) -> CmdResult<gitassist_gateway::overrides::RepoOverrides> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        Ok(gitassist_gateway::overrides::load(&paths, &expand(&path)))
+        let repo = expand(&path)?;
+        Ok(gitassist_gateway::overrides::load(&paths, &repo))
     })
     .await
 }
@@ -683,7 +700,8 @@ pub async fn overrides_save(
 ) -> CmdResult<()> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        gitassist_gateway::overrides::save(&paths, &expand(&path), &data).map_err(err)
+        let repo = expand(&path)?;
+        gitassist_gateway::overrides::save(&paths, &repo, &data).map_err(err)
     })
     .await
 }
@@ -692,7 +710,8 @@ pub async fn overrides_save(
 pub async fn overrides_clear_tab(path: String, tab: String) -> CmdResult<()> {
     blocking(move || {
         let (paths, _) = ctx()?;
-        gitassist_gateway::overrides::clear_tab(&paths, &expand(&path), &tab).map_err(err)
+        let repo = expand(&path)?;
+        gitassist_gateway::overrides::clear_tab(&paths, &repo, &tab).map_err(err)
     })
     .await
 }
@@ -739,7 +758,7 @@ pub async fn jobs_resume(id: String) -> CmdResult<gitassist_gateway::jobs::Job> 
 pub async fn job_start_publish(path: String, which: String) -> CmdResult<gitassist_gateway::jobs::Job> {
     let job = blocking(move || {
         let (paths, _) = ctx()?;
-        let repo = expand(&path);
+        let repo = expand(&path)?;
         gitassist_gateway::jobs::start_publish(&paths, &repo, &which).map_err(err)
     })
     .await?;
@@ -814,7 +833,11 @@ pub async fn job_start_fix_all(plan: FixAllPlan) -> CmdResult<gitassist_gateway:
                 gitassist_gateway::jobs::StepStatus::Running,
                 "connecting…",
             );
-            match repos::connect(Path::new(p), &paths) {
+            let connected = match expand(p) {
+                Ok(repo) => repos::connect(&repo, &paths).map_err(|e| e.to_string()),
+                Err(e) => Err(e),
+            };
+            match connected {
                 Ok(()) => {
                     let _ = gitassist_gateway::jobs::set_step(
                         &paths,
@@ -830,7 +853,7 @@ pub async fn job_start_fix_all(plan: FixAllPlan) -> CmdResult<gitassist_gateway:
                         &jid,
                         &sid,
                         gitassist_gateway::jobs::StepStatus::Failed,
-                        e.to_string(),
+                        e,
                     );
                 }
             }

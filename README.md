@@ -90,29 +90,21 @@ complete setup. Run it again any time from **Settings → Install**.
 | Tab | What it's for |
 |---|---|
 | **Overview** | Protection status (2×2 health tiles), Pause/Start, destinations graph (Public / Private hubs), agents with detail views, live runs. |
-| **Commits** | Overview of commit, docs, and merge setups. Open a card for the full editor, or **Set up** for a step-by-step wizard. |
-| **Pull requests** | Overview of PR, comment, review, and issue setups — same open / set-up pattern as Commits. |
-| **Repos** | Equal-size cards with app icons (org/profile fallback), visibility badge(s) next to the name (both when a clone has public + private remotes), branches, and ignore lists. |
-| **Activity** | What GitAssist fixed, warned, or blocked, with search. |
-| **Settings** | Identity, co-authors, safety, storage, and install. |
+| **Commits** | Three full-width setup cards (commit, docs, merge) with scoped recent activity under each. Open a card for the editor, or **Set up** for the wizard. |
+| **Pull requests** | Five full-width setup cards (create, update, comment, review, issue) — same activity + open / set-up pattern. |
+| **Repos** | Your repos, Branches, and Ignore as aligned in-page tabs; project detail adds destinations, commits, and PR overrides. |
+| **Activity** | What GitAssist fixed, warned, or blocked, with search and a by-repo velocity view. |
+| **Settings** | Identity, co-authors, safety, storage, and install — a labeled header tab (not a far-right gear). |
 
-The switch at the top right pauses or resumes all checks.
+The switch at the top right pauses or resumes all checks. Header tabs stay labeled until the window is narrow.
 
-**Commits** and **Pull requests** land on a hub of cards first. Click a card to open its detail page (with Back to the hub). **Set up** walks one setup at a time with defaults already filled; Save keeps your changes (auto-save still applies on the detail page).
+**Commits** and **Pull requests** land on a single-row hub first. Each card shows what the setup covers, current length/trailer summary, and recent checks you can sort (newest / outcome / repo) or expand. Click a card for its detail page (Back returns to the hub). **Set up** walks one setup at a time with a blurred modal backdrop; defaults are already filled.
 
-Each detail page has its own inner tabs:
+Each detail page has its own inner tabs (Quick, Length, Layout, Words, Co-authors, Voice). Those tabs share the same left edge as the page content at every window size.
 
-- **Quick**: one-click Short, Standard or Detailed presets, the most common switches, and a reset to defaults.
-- **Length**: title, whole message and body limits, line wrapping, and growth per update (PR updates only).
-- **Layout**: conventional prefixes, a template with required sections, and the auto-updating change table (pull requests only).
-- **Words**: banned phrases.
-- **Co-authors**: remove agent attribution, and add your own lines for this kind of text.
-- **Voice**: tone, voice, detail and extra notes for this kind of text.
+The **Preview** on the right defaults to **Will look like** — the cleaned message that will ship — with a **Changes** view for the line diff. It uses your unsaved edits, and it can be enlarged, shrunk or hidden. Every setting has an **(i)** next to it. Changes save on their own; the top bar shows when they are saved.
 
-The **Preview** on the right shows exactly what happens to a sample message, as a before and
-after view with the reason for every change. It uses your changes as you make them, and it
-can be enlarged, shrunk or hidden. Every setting has an **(i)** next to it with the details.
-Changes save on their own, and the top bar shows when they are saved.
+**Local machine** (from Overview → This machine) lists message rules and **Local work**: parallel status for tracked repos so ahead/dirty clones surface quickly.
 
 Every rule has one of three modes:
 
@@ -319,7 +311,8 @@ log, backups or cache any time in **Settings → Storage**.
 
 - **No network.** GitAssist contains no HTTP or TLS code. `deny.toml` bans every HTTP client crate, and CI enforces this with `cargo deny`. The only GitHub traffic is from your own `gh`, when you run it or when the visibility check asks it about a repo.
 - **CI proves the offline claim.** It runs the hooks and the `gh` gateway with networking disabled and records every connection attempt.
-- **A locked-down window.** The settings window has a strict content security policy and no file system, shell or web permissions. It can only call GitAssist's own commands.
+- **A locked-down window.** The web view has a strict CSP (`default-src 'self'`, no frames/workers/media, images limited to self + GitHub avatars) and **zero** filesystem, shell, HTTP or opener permissions — only GitAssist's own IPC commands.
+- **Guarded paths.** Every repo path from the UI must be absolute (or `~/…`), with null bytes, absurd lengths, and UNC/network forms rejected. Batch probes are capped (40 paths, 8 worker threads) so a crafted call cannot spawn unbounded git work. Git always runs with an argument vector, never a shell string.
 - **No surprises from repos.** A cloned repo can't change your rules unless you allow it, and even then it can't touch identity, co-author settings or the on/off switch.
 - **Private files.** Settings, Activity and the repo list are readable by your user only (`0600`, in a `0700` folder), and stay on your computer.
 - **No permission prompts from the background.** Background checks never look inside Desktop, Documents or Downloads; those folders are only read when you choose them.
