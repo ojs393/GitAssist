@@ -346,9 +346,9 @@ fn read_record_timeout(repo: &Path, timeout: std::time::Duration) -> Option<gita
     rx.recv_timeout(timeout).ok().flatten()
 }
 
-/// Re-reads remotes / sync times for every indexed path (no full tree walk).
-/// Keeps Destinations accurate when someone adds an `org` / `public` remote.
-/// Protected (Documents/Desktop) paths use a short timeout — iCloud can hang FS.
+/// Re-reads remotes / sync times for indexed paths (no full tree walk).
+/// Protected folders (Documents/Desktop) are skipped until the user has
+/// explicitly Found them once — otherwise every Overview load re-prompts TCC.
 pub fn refresh_indexed(paths: &Paths, home: &Path) -> usize {
     use gitassist_gateway::registry;
     let mut map = registry::load(paths);
@@ -356,16 +356,21 @@ pub fn refresh_indexed(paths: &Paths, home: &Path) -> usize {
     let mut refreshed = 0;
     for path in keys {
         let p = Path::new(&path);
-        let rec = if in_protected_folder(p, home) {
-            read_record_timeout(p, std::time::Duration::from_millis(400))
-        } else if p.join(".git").exists() {
-            read_record(p)
-        } else {
-            None
-        };
-        if let Some(rec) = rec {
-            registry::merge(&mut map, rec);
-            refreshed += 1;
+        if in_protected_folder(p, home) {
+            if !crate::folder_access::allows(paths, home, p) {
+                continue;
+            }
+            if let Some(rec) = read_record_timeout(p, std::time::Duration::from_millis(400)) {
+                registry::merge(&mut map, rec);
+                refreshed += 1;
+            }
+            continue;
+        }
+        if p.join(".git").exists() {
+            if let Some(rec) = read_record(p) {
+                registry::merge(&mut map, rec);
+                refreshed += 1;
+            }
         }
     }
     registry::save(paths, &map);
@@ -373,10 +378,8 @@ pub fn refresh_indexed(paths: &Paths, home: &Path) -> usize {
 }
 
 /// Light discover on Overview load for usual work folders (`code`, `Developer`, …).
-/// Skips Documents/Desktop `read_dir` (iCloud can hang). Instead, probes a small
-/// list of known project folder names under Documents/Desktop with timeouts.
+/// Never walks Documents/Desktop here — those only update after Find / explicit root.
 pub fn soft_discover_missing(paths: &Paths, home: &Path) -> usize {
-    use gitassist_gateway::registry;
     let mut work_roots = default_roots(home);
     for name in ["code", "Developer", "repos", "work", "dev"] {
         let p = home.join(name);
@@ -384,14 +387,16 @@ pub fn soft_discover_missing(paths: &Paths, home: &Path) -> usize {
             work_roots.push(p);
         }
     }
-    let mut found = discover(paths, &work_roots, 3);
-    found += probe_known_protected_clones(paths, home);
-    found
+    discover(paths, &work_roots, 3)
 }
 
-/// Try well-known Documents/Desktop project folders without listing the directory.
-fn probe_known_protected_clones(paths: &Paths, home: &Path) -> usize {
+/// After the user Finds Documents/Desktop, refresh known clones there once.
+pub fn refresh_granted_protected(paths: &Paths, home: &Path) -> usize {
     use gitassist_gateway::registry;
+    let access = crate::folder_access::load(paths);
+    if !access.documents && !access.desktop && !access.downloads && access.roots.is_empty() {
+        return 0;
+    }
     const NAMES: &[&str] = &[
         "GRAIL",
         "MAMA-MSTR",
@@ -412,7 +417,14 @@ fn probe_known_protected_clones(paths: &Paths, home: &Path) -> usize {
     ];
     let mut map = registry::load(paths);
     let mut found = 0;
-    for folder in ["Documents", "Desktop"] {
+    for (folder, ok) in [
+        ("Documents", access.documents),
+        ("Desktop", access.desktop),
+        ("Downloads", access.downloads),
+    ] {
+        if !ok {
+            continue;
+        }
         let root = home.join(folder);
         for name in NAMES {
             let repo = root.join(name);

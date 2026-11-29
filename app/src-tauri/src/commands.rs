@@ -511,11 +511,10 @@ fn repo_views(paths: &Paths, env: &Env) -> Vec<RepoView> {
 pub async fn repos_list() -> CmdResult<Vec<RepoView>> {
     blocking(|| {
         let (paths, env) = ctx()?;
-        // Refresh remotes on indexed clones, then soft-scan work folders
-        // (and Documents/Desktop if already used) so org remotes aren't missing.
+        // Work folders only — Documents/Desktop stay quiet until the user Finds
+        // them once (folder-access.json), so macOS does not re-ask every load.
         let _ = repos::refresh_indexed(&paths, &env.home);
         let _ = repos::soft_discover_missing(&paths, &env.home);
-        // Fresh icon scan when the list loads (startup / Overview refresh).
         let _ = gitassist_setup::app_icons::refresh_all(&paths, &env.home);
         Ok(repo_views(&paths, &env))
     })
@@ -533,11 +532,14 @@ pub async fn repos_discover(root: Option<String>) -> CmdResult<Vec<RepoView>> {
                 if !p.is_dir() {
                     return Err("That folder doesn't exist".into());
                 }
+                // User chose this folder — remember TCC grant for Documents/Desktop.
+                gitassist_setup::folder_access::note_user_root(&paths, &env.home, &p);
                 vec![p]
             }
             None => repos::default_roots(&env.home),
         };
         repos::discover(&paths, &roots, 4);
+        let _ = repos::refresh_granted_protected(&paths, &env.home);
         Ok(repo_views(&paths, &env))
     })
     .await

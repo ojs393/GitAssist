@@ -7,8 +7,8 @@
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "npm run dev --prefix ui",
-    "beforeBuildCommand": "npm run build --prefix ui && node scripts/sidecar.mjs"
+    "beforeDevCommand": "npm run --prefix \"$(git rev-parse --show-toplevel)/app/ui\" dev",
+    "beforeBuildCommand": "npm run --prefix \"$(git rev-parse --show-toplevel)/app/ui\" build && node \"$(git rev-parse --show-toplevel)/app/scripts/sidecar.mjs\""
   },
   "app": {
     "withGlobalTauri": true,
@@ -34,7 +34,8 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "infoPlist": "Info.plist"
     },
     "windows": {
       "nsis": {

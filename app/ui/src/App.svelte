@@ -27,6 +27,10 @@
   let repoList = $state([]);
   let focusPath = $state(null);
   let focusTab = $state('work');
+  /** Optional Repos list filter from Destinations hubs (public | private). */
+  let focusFilter = $state(null);
+  /** phone | narrow | desktop — layout + density hooks for every screen size. */
+  let device = $state('desktop');
 
   // A section is a top-level page or one rules tab (`gitassist-app --section commit`).
   let section = $state(window.__GITASSIST_SECTION__ || location.hash.slice(1) || 'overview');
@@ -41,11 +45,22 @@
 
   const route = $derived(routeOf(section));
 
+  function syncDevice() {
+    const w = window.innerWidth;
+    device = w <= 520 ? 'phone' : w <= 860 ? 'narrow' : 'desktop';
+    document.documentElement.dataset.device = device;
+  }
+
   onMount(() => {
     const onHash = () => (section = location.hash.slice(1) || 'overview');
     window.addEventListener('hashchange', onHash);
+    syncDevice();
+    window.addEventListener('resize', syncDevice);
     load();
-    return () => window.removeEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('resize', syncDevice);
+    };
   });
 
   async function load() {
@@ -143,8 +158,13 @@
     if (opts.repo) {
       focusPath = opts.repo;
       focusTab = opts.tab || 'work';
+      focusFilter = null;
+    } else if (opts.filter) {
+      focusFilter = opts.filter;
+      focusPath = null;
     } else if (id !== 'repos') {
       focusPath = null;
+      focusFilter = null;
     }
     section = id;
   }
@@ -164,7 +184,7 @@
   }
 </script>
 
-<div class="app">
+<div class="app" data-device={device}>
   <header class="topbar">
     <div class="brand"><img src={logo} alt="" width="22" height="22" /><span>GitAssist</span></div>
     <nav class="nav" aria-label="Main">
@@ -228,13 +248,17 @@
         <Repos
           {focusPath}
           {focusTab}
+          {focusFilter}
           bind:globalConfig={config}
           {tabs}
           onnavigate={go}
-          onclearFocus={() => (focusPath = null)}
+          onclearFocus={() => {
+            focusPath = null;
+            focusFilter = null;
+          }}
         />
       {:else if section === 'activity'}
-        <Activity {tabs} />
+        <Activity {tabs} onnavigate={go} />
       {:else if section === 'commits' || section === 'prs'}
         <RulesHub
           bind:config

@@ -55,14 +55,12 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 
 fn candidate_apps(home: &Path, repo: &Path, name: &str) -> Vec<PathBuf> {
     let mut apps = Vec::new();
-    let desktop = home.join("Desktop");
+    // Never probe Desktop here — exists() on Desktop re-triggers macOS TCC.
+    // Prefer ~/Applications and bundles living inside / next to the repo.
     let applications = home.join("Applications");
     for alias in desktop_aliases(name) {
-        for root in [&desktop, &applications] {
-            apps.push(root.join(format!("{alias}.app")));
-        }
+        apps.push(applications.join(format!("{alias}.app")));
     }
-    // Bundles living inside the repo (or next to it).
     for alias in desktop_aliases(name) {
         apps.push(repo.join(format!("{alias}.app")));
         apps.push(repo.join("desktop").join(format!("{alias}.app")));
@@ -204,35 +202,20 @@ fn find_source(home: &Path, repo: &Path) -> Option<PathBuf> {
             }
         }
     }
-    // Loose Desktop match: strip spaces/case.
-    let desktop = home.join("Desktop");
-    if let Ok(rd) = fs::read_dir(desktop) {
-        let want = name.to_ascii_lowercase().replace(['_', '-', ' '], "");
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) != Some("app") {
-                continue;
-            }
-            let stem = p
-                .file_stem()
-                .map(|s| s.to_string_lossy().to_ascii_lowercase().replace(['_', '-', ' '], ""))
-                .unwrap_or_default();
-            if stem == want || stem.contains(&want) || want.contains(&stem) {
-                if let Some(icon) = icon_in_app(&p) {
-                    return Some(icon);
-                }
-            }
-        }
-    }
+    // Prefer an already-cached PNG when the clone sits in a TCC-protected folder
+    // we have not been granted yet — never list Desktop (that re-prompts).
     icon_in_repo(repo)
 }
 
 /// Ensure a PNG cache exists for this repo; return absolute path when available.
-/// Re-checks Desktop / in-repo icons every call so a newly added `.app` shows up
-/// on the next Overview refresh without waiting for a restart.
 pub fn resolve_icon_png(paths: &Paths, home: &Path, repo: &Path) -> Option<PathBuf> {
-    let src = find_source(home, repo)?;
     let dest = cache_dir(paths).join(cache_key(repo));
+    if crate::repos::in_protected_folder(repo, home)
+        && !crate::folder_access::allows(paths, home, repo)
+    {
+        return dest.is_file().then_some(dest);
+    }
+    let src = find_source(home, repo)?;
     let needs = match (mtime(&src), mtime(&dest)) {
         (Some(s), Some(d)) => s > d || fs::metadata(&dest).map(|m| m.len()).unwrap_or(0) == 0,
         _ => true,
@@ -281,6 +264,12 @@ pub fn refresh_all(paths: &Paths, home: &Path) -> usize {
     let mut n = 0;
     for rec in map.values() {
         let repo = Path::new(&rec.path);
+        // Skip Documents/Desktop clones until Find has granted access.
+        if crate::repos::in_protected_folder(repo, home)
+            && !crate::folder_access::allows(paths, home, repo)
+        {
+            continue;
+        }
         if let Some(src) = find_source(home, repo) {
             let dest = cache_dir(paths).join(cache_key(repo));
             let needs = match (mtime(&src), mtime(&dest)) {

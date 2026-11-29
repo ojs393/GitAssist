@@ -447,7 +447,7 @@
         onnodeclick={(_id, node) => {
           if (node?.path) onnavigate('repos', { repo: node.path, tab: 'work' });
         }}
-        onhubclick={() => onnavigate('repos')}
+        onhubclick={(vis) => onnavigate('repos', { filter: vis === 'public' ? 'public' : 'private' })}
         onedgepause={togglePause}
       />
     </div>

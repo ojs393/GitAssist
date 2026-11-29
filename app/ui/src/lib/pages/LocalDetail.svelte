@@ -20,6 +20,8 @@
 
   let summaries = $state(null);
   let workError = $state('');
+  let device = $state('desktop');
+  let viewport = $state({ w: 0, h: 0 });
 
   const rules = $derived(
     RULES.map((rule) => ({
@@ -67,10 +69,31 @@
     }
   }
 
-  onMount(loadWork);
+  function syncDevice() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    viewport = { w, h };
+    device = w <= 520 ? 'phone' : w <= 860 ? 'narrow' : 'desktop';
+  }
+
+  onMount(() => {
+    syncDevice();
+    window.addEventListener('resize', syncDevice);
+    loadWork();
+    return () => window.removeEventListener('resize', syncDevice);
+  });
+
+  const deviceLabel = $derived(
+    device === 'phone' ? 'Phone layout' : device === 'narrow' ? 'Narrow window' : 'Desktop layout',
+  );
+  const platformLabel = $derived(
+    typeof navigator !== 'undefined'
+      ? [navigator.platform || 'Mac', navigator.userAgentData?.platform].filter(Boolean)[0] || 'This Mac'
+      : 'This Mac',
+  );
 </script>
 
-<PageHead title="Local machine" icon="layout" info="Local commit rules and the machine-wide pause.">
+<PageHead title="Local machine" icon="layout" info="Local commit rules, layout class for this window, and the machine-wide pause.">
   {#snippet actions()}
     <button type="button" class="btn ghost sm" onclick={() => onback?.()}>
       <Icon name="chevron-left" size={13} /> Overview
@@ -83,6 +106,7 @@
   <div class="hero-text">
     <h1>{config.enabled ? 'Checking' : 'Paused'}</h1>
     <p>{config.enabled ? 'Commits, merges, and docs messages are checked on this machine.' : 'Unchecked until you turn it back on.'}</p>
+    <p class="muted small machine-meta">{platformLabel} · {deviceLabel} · {viewport.w}×{viewport.h}</p>
   </div>
   <div class="hero-actions">
     <button
@@ -142,3 +166,7 @@
 {:else if !workError}
   <p class="muted small">No repos yet. Commit somewhere or open Repos to find them.</p>
 {/if}
+
+<style>
+  .machine-meta { margin: 4px 0 0; }
+</style>

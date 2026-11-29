@@ -4,6 +4,7 @@ pub mod autostart;
 pub mod backup;
 pub mod blocks;
 pub mod envpath;
+pub mod folder_access;
 pub mod health;
 pub mod hooks_install;
 pub mod jsonc;

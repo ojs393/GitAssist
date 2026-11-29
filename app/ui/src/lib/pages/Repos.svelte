@@ -11,7 +11,7 @@
   import RepoAvatar from '../ui/RepoAvatar.svelte';
   import RepoDetail from './RepoDetail.svelte';
 
-  let { focusPath = null, focusTab = 'work', onclearFocus, onnavigate, globalConfig = $bindable(), tabs = [] } = $props();
+  let { focusPath = null, focusTab = 'work', focusFilter = null, onclearFocus, onnavigate, globalConfig = $bindable(), tabs = [] } = $props();
   let repos = $state(null);
   let error = $state('');
   let query = $state('');
@@ -20,6 +20,10 @@
   let scanned = $state(false);
   let selected = $state(null);
   let detailTab = $state('work');
+
+  $effect(() => {
+    if (focusFilter === 'public' || focusFilter === 'private') filter = focusFilter;
+  });
 
   async function load() {
     try {
@@ -72,6 +76,8 @@
       if (filter === 'github' && !r.slug) return false;
       if (filter === 'local' && r.slug) return false;
       if (filter === 'hooks' && !r.local_hooks_path) return false;
+      if (filter === 'public' && r.visibility !== 'public') return false;
+      if (filter === 'private' && r.visibility !== 'private') return false;
       const q = query.trim().toLowerCase();
       if (!q) return true;
       const hay = [r.name, r.slug, r.branch, ...remotesOf(r).map((x) => x.url)]
@@ -108,7 +114,14 @@
 {:else}
   <div class="toolbar">
     <Segmented size="sm" value={filter} onchange={(f) => (filter = f)}
-      options={[{ id: 'all', label: 'All' }, { id: 'github', label: 'With a remote', icon: 'upload' }, { id: 'local', label: 'Local only', icon: 'folder' }, { id: 'hooks', label: 'Own hooks', icon: 'link' }]} />
+      options={[
+        { id: 'all', label: 'All' },
+        { id: 'public', label: 'Public', icon: 'eye' },
+        { id: 'private', label: 'Private', icon: 'lock' },
+        { id: 'github', label: 'Remote', icon: 'upload' },
+        { id: 'local', label: 'Local', icon: 'folder' },
+        { id: 'hooks', label: 'Hooks', icon: 'link' },
+      ]} />
     <div class="search"><input bind:value={query} placeholder="Search name, remote or branch" aria-label="Search repos" /></div>
   </div>
 
@@ -156,7 +169,7 @@
     </div>
   {/if}
 
-  <Card title="Look in another folder" icon="folder" info="Folders like Desktop and Documents are only searched when you choose them, because macOS asks first. Leave blank and Search to rescan usual work folders." quiet collapsible collapsed={true}>
+  <Card title="Look in another folder" icon="folder" info="Desktop, Documents, and Downloads are only searched when you choose them — macOS asks once, then GitAssist remembers. Leave blank and Search to rescan usual work folders." quiet collapsible collapsed={true}>
     <div class="row">
       <input class="grow-input" bind:value={folder} placeholder="For example ~/Desktop or ~/Documents/code" />
       <ActionButton run={() => find(folder.trim() || undefined)} label="Search" kind="ghost" size="sm" doneLabel="Done" />

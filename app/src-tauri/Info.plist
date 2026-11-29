@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>GitAssist reads git repos you open or add under Documents so it can protect commits and show Destinations. After you click Allow once, macOS remembers this app.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>GitAssist reads git repos you open or add on Desktop so it can protect commits and show Destinations. After you click Allow once, macOS remembers this app.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>GitAssist only reads Downloads when you choose that folder in Find repos. After you click Allow once, macOS remembers this app.</string>
+</dict>
+</plist>
