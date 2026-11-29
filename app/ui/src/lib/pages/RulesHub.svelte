@@ -2,6 +2,14 @@
   import { onMount } from 'svelte';
   import { TAB_ICONS, LENGTH_PRESETS, api } from '../api.js';
   import { relativeTime } from '../diff.js';
+  import {
+    activityForTab,
+    activityCount as countForTab,
+    cleanMsg,
+    nextSortMode,
+    repoName,
+    sortLabel as labelForSort,
+  } from '../rulesHubActivity.js';
   import Icon from '../ui/Icon.svelte';
   import PageHead from '../ui/PageHead.svelte';
   import RulesSetupWizard from './RulesSetupWizard.svelte';
@@ -130,14 +138,6 @@
     return Object.keys(tabConfig(tab)).length > 0;
   }
 
-  function cleanMsg(m) {
-    return String(m || '').replace(/^GitAssist \[[a-z_]+\] /, '');
-  }
-
-  function repoName(p) {
-    return p ? String(p).split(/[\\/]/).filter(Boolean).pop() : '';
-  }
-
   function outcomeMeta(outcome) {
     if (outcome === 'blocked' || outcome === 'error') return ['bad', 'x'];
     if (outcome === 'fixed') return ['ok', 'wrench'];
@@ -145,55 +145,23 @@
     return ['ok', 'check'];
   }
 
-  /**
-   * Lower number = higher priority when sorting by outcome.
-   * Tweak this map to decide what operators should see first under each setup.
-   */
-  function outcomePriority(outcome) {
-    // TODO(you): adjust priorities for your workflow
-    const order = { blocked: 0, error: 1, fixed: 2, warned: 3, clean: 4 };
-    return order[outcome] ?? 9;
-  }
-
-  /** Rank activity for a setup card: recent | outcome | repo. */
-  function rankActivity(a, b, mode) {
-    if (mode === 'repo') {
-      const an = repoName(a.repo).toLowerCase();
-      const bn = repoName(b.repo).toLowerCase();
-      if (an !== bn) return an.localeCompare(bn);
-    }
-    if (mode === 'outcome') {
-      const ao = outcomePriority(a.outcome);
-      const bo = outcomePriority(b.outcome);
-      if (ao !== bo) return ao - bo;
-    }
-    return (b.ts ?? 0) - (a.ts ?? 0);
-  }
-
   function activityFor(tabId) {
-    const mode = sortBy[tabId] || 'recent';
-    return activity
-      .filter((e) => e.tab === tabId)
-      .slice()
-      .sort((a, b) => rankActivity(a, b, mode))
-      .slice(0, expanded[tabId] ? 12 : 4);
+    return activityForTab(activity, tabId, {
+      mode: sortBy[tabId] || 'recent',
+      limit: expanded[tabId] ? 12 : 4,
+    });
   }
 
   function activityCount(tabId) {
-    return activity.filter((e) => e.tab === tabId).length;
+    return countForTab(activity, tabId);
   }
 
   function cycleSort(tabId) {
-    const cur = sortBy[tabId] || 'recent';
-    const next = cur === 'recent' ? 'outcome' : cur === 'outcome' ? 'repo' : 'recent';
-    sortBy = { ...sortBy, [tabId]: next };
+    sortBy = { ...sortBy, [tabId]: nextSortMode(sortBy[tabId] || 'recent') };
   }
 
   function sortLabel(tabId) {
-    const cur = sortBy[tabId] || 'recent';
-    if (cur === 'outcome') return 'By outcome';
-    if (cur === 'repo') return 'By repo';
-    return 'Newest';
+    return labelForSort(sortBy[tabId] || 'recent');
   }
 
   async function loadActivity() {

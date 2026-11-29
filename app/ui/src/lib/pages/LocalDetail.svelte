@@ -1,6 +1,13 @@
 <script>
   import { onMount } from 'svelte';
   import { api, TAB_ICONS } from '../api.js';
+  import {
+    LOCAL_WORK_BATCH,
+    needsWork,
+    normalizeWorkRow,
+    orderWorkRows,
+    workLine,
+  } from '../localWork.js';
   import Icon from '../ui/Icon.svelte';
   import PageHead from '../ui/PageHead.svelte';
 
@@ -31,31 +38,9 @@
     })),
   );
 
-  const nameOf = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
-  const needs = (row) => (row.ahead || 0) + (row.behind || 0) + (row.dirty || 0) + (row.staged || 0) > 0;
-  const ordered = $derived(
-    (summaries ?? []).slice().sort((a, b) => Number(needs(b)) - Number(needs(a)) || a.name.localeCompare(b.name)),
-  );
-
-  function workLine(row) {
-    const bits = [];
-    if (row.ahead) bits.push(`${row.ahead} ahead`);
-    if (row.behind) bits.push(`${row.behind} behind`);
-    if (row.dirty) bits.push(`${row.dirty} dirty`);
-    if (row.staged) bits.push(`${row.staged} staged`);
-    const status = bits.length ? bits.join(' · ') : 'Clean';
-    return row.branch ? `${row.branch} · ${status}` : status;
-  }
+  const ordered = $derived(orderWorkRows(summaries ?? []));
 
   let loadingWork = $state(false);
-
-  function normalizeRow(row, repos) {
-    const path = Array.isArray(row) ? row[0] : (row?.path ?? row?.[0]);
-    const status = (Array.isArray(row) ? row[1] : (row?.status ?? row?.[1])) ?? {};
-    if (!path) return null;
-    const repo = repos.find((r) => r.path === path);
-    return { path, name: repo?.name || nameOf(path), ...status };
-  }
 
   async function loadWork() {
     workError = '';
@@ -68,23 +53,22 @@
         return;
       }
       // Cap parallel probe size so a huge list still paints quickly.
-      const batch = paths.slice(0, 40);
+      const batch = paths.slice(0, LOCAL_WORK_BATCH);
       const rows = (await api.reposWorkSummaries(batch)) ?? [];
-      const mapped = rows.map((row) => normalizeRow(row, repos)).filter(Boolean);
+      const mapped = rows.map((row) => normalizeWorkRow(row, repos)).filter(Boolean);
       // If the IPC shape is unexpected, fall back to per-repo status so the list still fills.
       if (!mapped.length && batch.length) {
         const fallback = await Promise.all(
           batch.slice(0, 12).map(async (path) => {
             try {
               const status = (await api.repoWork(path)) ?? {};
-              const repo = repos.find((r) => r.path === path);
-              return { path, name: repo?.name || nameOf(path), ...status };
+              return normalizeWorkRow({ path, ...status }, repos);
             } catch {
-              return { path, name: nameOf(path), ahead: 0, behind: 0, dirty: 0, staged: 0, branch: '' };
+              return normalizeWorkRow({ path, ahead: 0, behind: 0, dirty: 0, staged: 0, branch: '' }, repos);
             }
           }),
         );
-        summaries = fallback;
+        summaries = fallback.filter(Boolean);
       } else {
         summaries = mapped;
       }
@@ -187,7 +171,7 @@
           <strong>{row.name}</strong>
           <span class="muted small">{workLine(row)}</span>
         </span>
-        {#if needs(row)}<span class="pill warn">Open</span>{/if}
+        {#if needsWork(row)}<span class="pill warn">Open</span>{/if}
         <span class="go"><Icon name="chevron-right" size={14} /></span>
       </button>
     {/each}

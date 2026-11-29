@@ -197,3 +197,38 @@ test('assignRepoHub matches layout hubForVisibility for public/private', () => {
   assert.equal(assignRepoHub('public'), hubForVisibility('public'));
   assert.equal(assignRepoHub('private'), hubForVisibility('private'));
 });
+
+test('fullscreen canvas does not balloon repo avatars over labels', () => {
+  assert.ok(layoutScale(1400, 900) <= 0.92);
+  assert.ok(layoutScale(900, 520) <= 0.92);
+  const L = layoutRepoTopology({
+    width: 1080,
+    height: 580,
+    repos: [
+      { id: 'p1', label: 'CyberControl', visibility: 'public' },
+      { id: 'p2', label: 'GitAssist', visibility: 'public' },
+      { id: 'p3', label: 'Elevar', visibility: 'public' },
+      { id: 'v1', label: 'Scrye', visibility: 'private' },
+      { id: 'v2', label: 'Nexus', visibility: 'private' },
+      { id: 'v3', label: 'Archer', visibility: 'private' },
+    ],
+  });
+  assert.ok(L.nodes.every((n) => n.r <= 26), `radii too big: ${L.nodes.map((n) => n.r)}`);
+  const byRow = new Map();
+  for (const n of L.nodes) {
+    const key = `${n.visibility}:${Math.round(n.y)}`;
+    if (!byRow.has(key)) byRow.set(key, []);
+    byRow.get(key).push(n);
+  }
+  for (const row of byRow.values()) {
+    row.sort((a, b) => a.x - b.x);
+    for (let i = 1; i < row.length; i++) {
+      const gap = row[i].x - row[i - 1].x;
+      assert.ok(gap >= row[i].r + row[i - 1].r + 2, `fullscreen icons overlap gap=${gap}`);
+    }
+  }
+  for (const n of L.nodes) {
+    const hub = L.hubs.find((h) => h.visibility === (n.visibility === 'public' ? 'public' : 'private'));
+    assert.ok(nameBottom(n) <= hub.y - hub.r - 0.5, `${n.label} covers hub`);
+  }
+});
