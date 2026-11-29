@@ -294,7 +294,7 @@
   </div>
 </header>
 
-<div class="tab-bar">
+<div class="tab-bar page-tabs">
   <div class="subtabs">
     {#each PANELS as p}
       <button type="button" class:active={panel === p.id || (p.id === 'commit' && commitSiblings.includes(panel)) || (p.id === 'pr_create' && prSiblings.includes(panel))} onclick={() => (panel = p.id)}>

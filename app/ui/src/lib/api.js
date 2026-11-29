@@ -65,6 +65,7 @@ export const NAV = [
   { id: 'prs', label: 'Pull requests', icon: 'pr', children: ['pr_create', 'pr_update', 'pr_comment', 'review', 'issue'] },
   { id: 'repogroup', label: 'Repos', icon: 'folder', target: 'repos', children: ['repos', 'branches', 'ignore'] },
   { id: 'activity', label: 'Activity', icon: 'activity' },
+  { id: 'settings', label: 'Settings', icon: 'gear' },
 ];
 
 // Non-rules pages that share a header group (shown as in-page tabs).

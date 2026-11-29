@@ -47,8 +47,19 @@
     return row.branch ? `${row.branch} · ${status}` : status;
   }
 
+  let loadingWork = $state(false);
+
+  function normalizeRow(row, repos) {
+    const path = Array.isArray(row) ? row[0] : (row?.path ?? row?.[0]);
+    const status = (Array.isArray(row) ? row[1] : (row?.status ?? row?.[1])) ?? {};
+    if (!path) return null;
+    const repo = repos.find((r) => r.path === path);
+    return { path, name: repo?.name || nameOf(path), ...status };
+  }
+
   async function loadWork() {
     workError = '';
+    loadingWork = true;
     try {
       const repos = (await api.repos()) ?? [];
       const paths = repos.map((r) => r.path).filter(Boolean);
@@ -56,16 +67,32 @@
         summaries = [];
         return;
       }
-      const rows = (await api.reposWorkSummaries(paths)) ?? [];
-      summaries = rows.map((row) => {
-        const path = Array.isArray(row) ? row[0] : row.path;
-        const status = (Array.isArray(row) ? row[1] : row.status) ?? {};
-        const repo = repos.find((r) => r.path === path);
-        return { path, name: repo?.name || nameOf(path), ...status };
-      });
+      // Cap parallel probe size so a huge list still paints quickly.
+      const batch = paths.slice(0, 40);
+      const rows = (await api.reposWorkSummaries(batch)) ?? [];
+      const mapped = rows.map((row) => normalizeRow(row, repos)).filter(Boolean);
+      // If the IPC shape is unexpected, fall back to per-repo status so the list still fills.
+      if (!mapped.length && batch.length) {
+        const fallback = await Promise.all(
+          batch.slice(0, 12).map(async (path) => {
+            try {
+              const status = (await api.repoWork(path)) ?? {};
+              const repo = repos.find((r) => r.path === path);
+              return { path, name: repo?.name || nameOf(path), ...status };
+            } catch {
+              return { path, name: nameOf(path), ahead: 0, behind: 0, dirty: 0, staged: 0, branch: '' };
+            }
+          }),
+        );
+        summaries = fallback;
+      } else {
+        summaries = mapped;
+      }
     } catch (e) {
       workError = String(e);
       summaries = summaries ?? [];
+    } finally {
+      loadingWork = false;
     }
   }
 
@@ -144,11 +171,13 @@
 
 <div class="sheet-head">
   <h2 class="section-title" style="margin: 0"><Icon name="activity" size={13} /> Local work</h2>
-  <button type="button" class="icon-btn" title="Refresh" aria-label="Refresh local work" onclick={loadWork}><Icon name="refresh" size={14} /></button>
+  <button type="button" class="icon-btn" title="Refresh" aria-label="Refresh local work" disabled={loadingWork} onclick={loadWork}>
+    {#if loadingWork}<span class="spinner sm"></span>{:else}<Icon name="refresh" size={14} />{/if}
+  </button>
 </div>
 {#if workError}<p class="small bad">{workError}</p>{/if}
 {#if summaries === null}
-  <div class="loading"><span class="spinner sm"></span></div>
+  <div class="loading"><span class="spinner sm"></span><span class="muted small" style="margin-left:8px">Scanning local repos…</span></div>
 {:else if ordered.length}
   <div class="col">
     {#each ordered as row (row.path)}

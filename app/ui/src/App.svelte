@@ -214,97 +214,98 @@
       {#if config}
         <Toggle checked={config.enabled} onchange={(v) => (config.enabled = v)} label={config.enabled ? 'On' : 'Paused'} />
       {/if}
-      <button class="icon-btn gear" class:active={section === 'settings'} title="Settings" aria-label="Settings" onclick={() => go('settings')}><Icon name="gear" size={18} /></button>
     </div>
   </header>
 
   <main class="content">
-    {#if loadError}
-      <div class="card error-card"><Icon name="alert" /> Settings could not be loaded: {loadError}</div>
-    {:else if !config}
-      <div class="loading"><span class="spinner"></span></div>
-    {:else}
-      {#if repoSiblings.length > 1}
-        <div class="tab-bar">
-          <div class="subtabs">
-            {#each repoSiblings as id}
-              {@const t = PAGES[id]}
-              {#if t}
-                <button type="button" class:active={section === id} onclick={() => go(id)}>
-                  <Icon name={t.icon} size={13} /> {t.label}
-                </button>
-              {/if}
-            {/each}
+    <div class="page">
+      {#if loadError}
+        <div class="card error-card"><Icon name="alert" /> Settings could not be loaded: {loadError}</div>
+      {:else if !config}
+        <div class="loading"><span class="spinner"></span></div>
+      {:else}
+        {#if repoSiblings.length > 1}
+          <div class="tab-bar page-tabs">
+            <div class="subtabs">
+              {#each repoSiblings as id}
+                {@const t = PAGES[id]}
+                {#if t}
+                  <button type="button" class:active={section === id} onclick={() => go(id)}>
+                    <Icon name={t.icon} size={13} /> {t.label}
+                  </button>
+                {/if}
+              {/each}
+            </div>
           </div>
-        </div>
-      {/if}
-      {#if route.kind === 'local'}
-        <LocalDetail bind:config {tabs} onnavigate={go} onback={() => go('overview')} />
-      {:else if route.kind === 'destination'}
-        {#key `${route.repoKey}/${route.targetId}`}
-          <DestinationDetail repoKey={route.repoKey} targetId={route.targetId} onback={() => go('overview')} />
-        {/key}
-      {:else if route.kind === 'agent'}
-        {#key route.agentId}
-          <AgentDetail agentId={route.agentId} {tabs} onnavigate={go} onback={() => go('overview')} />
-        {/key}
-      {:else if section === 'overview'}
-        <Overview bind:config onnavigate={go} />
-      {:else if section === 'ignore'}
-        <Ignore bind:config />
-      {:else if section === 'settings' || section === 'defaults'}
-        <Settings bind:config />
-      {:else if section === 'branches'}
-        <Branches bind:config />
-      {:else if section === 'repos'}
-        <Repos
-          {focusPath}
-          {focusTab}
-          {focusFilter}
-          bind:globalConfig={config}
-          {tabs}
-          onnavigate={go}
-          onclearFocus={() => {
-            focusPath = null;
-            focusFilter = null;
-          }}
-        />
-      {:else if section === 'activity'}
-        <Activity {tabs} onnavigate={go} />
-      {:else if section === 'commits' || section === 'prs'}
-        <RulesHub
-          bind:config
-          groupId={section}
-          {tabs}
-          children={RULES_HUBS[section]?.children ?? []}
-          onopen={(id) => go(id)}
-        />
-      {:else if tabById(section)}
-        {#key section}
-          <Rules
-            bind:config
-            tab={tabById(section)}
-            siblings={[]}
+        {/if}
+        {#if route.kind === 'local'}
+          <LocalDetail bind:config {tabs} onnavigate={go} onback={() => go('overview')} />
+        {:else if route.kind === 'destination'}
+          {#key `${route.repoKey}/${route.targetId}`}
+            <DestinationDetail repoKey={route.repoKey} targetId={route.targetId} onback={() => go('overview')} />
+          {/key}
+        {:else if route.kind === 'agent'}
+          {#key route.agentId}
+            <AgentDetail agentId={route.agentId} {tabs} onnavigate={go} onback={() => go('overview')} />
+          {/key}
+        {:else if section === 'overview'}
+          <Overview bind:config onnavigate={go} />
+        {:else if section === 'ignore'}
+          <Ignore bind:config />
+        {:else if section === 'settings' || section === 'defaults'}
+          <Settings bind:config />
+        {:else if section === 'branches'}
+          <Branches bind:config />
+        {:else if section === 'repos'}
+          <Repos
+            {focusPath}
+            {focusTab}
+            {focusFilter}
+            bind:globalConfig={config}
             {tabs}
-            onselect={go}
-            hubId={hubForTab(section)}
-            onback={() => go(hubForTab(section) || 'overview')}
-            repoOptions={repoList}
-            appliesPath=""
-            onapplies={(path) => {
-              if (!path) return;
-              const tab = NAV.find((n) => n.id === 'commits')?.children?.includes(section)
-                ? 'commit'
-                : NAV.find((n) => n.id === 'prs')?.children?.includes(section)
-                  ? 'pr_create'
-                  : 'work';
-              openRepo(path, section && (section.startsWith('pr') || section === 'review' || section === 'issue') ? (section === 'pr_update' || section === 'pr_comment' || section === 'review' || section === 'issue' ? section : 'pr_create') : (['commit', 'docs_commit', 'merge'].includes(section) ? section : tab));
+            onnavigate={go}
+            onclearFocus={() => {
+              focusPath = null;
+              focusFilter = null;
             }}
           />
-        {/key}
-      {:else}
-        <Overview bind:config onnavigate={go} />
+        {:else if section === 'activity'}
+          <Activity {tabs} onnavigate={go} />
+        {:else if section === 'commits' || section === 'prs'}
+          <RulesHub
+            bind:config
+            groupId={section}
+            {tabs}
+            children={RULES_HUBS[section]?.children ?? []}
+            onopen={(id) => go(id)}
+          />
+        {:else if tabById(section)}
+          {#key section}
+            <Rules
+              bind:config
+              tab={tabById(section)}
+              siblings={[]}
+              {tabs}
+              onselect={go}
+              hubId={hubForTab(section)}
+              onback={() => go(hubForTab(section) || 'overview')}
+              repoOptions={repoList}
+              appliesPath=""
+              onapplies={(path) => {
+                if (!path) return;
+                const tab = NAV.find((n) => n.id === 'commits')?.children?.includes(section)
+                  ? 'commit'
+                  : NAV.find((n) => n.id === 'prs')?.children?.includes(section)
+                    ? 'pr_create'
+                    : 'work';
+                openRepo(path, section && (section.startsWith('pr') || section === 'review' || section === 'issue') ? (section === 'pr_update' || section === 'pr_comment' || section === 'review' || section === 'issue' ? section : 'pr_create') : (['commit', 'docs_commit', 'merge'].includes(section) ? section : tab));
+              }}
+            />
+          {/key}
+        {:else}
+          <Overview bind:config onnavigate={go} />
+        {/if}
       {/if}
-    {/if}
+    </div>
   </main>
 </div>

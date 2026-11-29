@@ -639,13 +639,29 @@ pub async fn repo_work_remote(
 #[tauri::command]
 pub async fn repos_work_summaries(paths_in: Vec<String>) -> CmdResult<Vec<(String, gitassist_gateway::work::WorkStatus)>> {
     blocking(move || {
-        let mut out = Vec::with_capacity(paths_in.len());
+        use std::sync::mpsc;
+        use std::thread;
+
+        // Probe repos in parallel — sequential git status was hanging the Local work list.
+        let (tx, rx) = mpsc::channel();
+        let n = paths_in.len();
         for p in paths_in {
-            let repo = expand(&p);
-            let mut w = gitassist_gateway::work::summary(&repo);
-            w.files.clear();
-            out.push((p, w));
+            let tx = tx.clone();
+            thread::spawn(move || {
+                let repo = expand(&p);
+                let mut w = gitassist_gateway::work::summary(&repo);
+                w.files.clear();
+                let _ = tx.send((p, w));
+            });
         }
+        drop(tx);
+        let mut out = Vec::with_capacity(n);
+        for _ in 0..n {
+            if let Ok(row) = rx.recv() {
+                out.push(row);
+            }
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(out)
     })
     .await

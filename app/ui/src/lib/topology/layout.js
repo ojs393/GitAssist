@@ -10,11 +10,14 @@ const FRAME_SIDE = 8;
 const LAYOUT_REF_W = 900;
 const LAYOUT_REF_H = 520;
 
-/** Shrink icons/gaps for short *or* narrow canvases (phone / split window). */
+/** Shrink icons/gaps for short *or* narrow canvases (phone / split window).
+ * Cap below 1 so fullscreen never grows avatars into labels. */
 export function layoutScale(width, height) {
   const hScale = (height || LAYOUT_REF_H) / LAYOUT_REF_H;
   const wScale = (width || LAYOUT_REF_W) / LAYOUT_REF_W;
-  return Math.max(0.4, Math.min(1, Math.min(hScale, wScale)));
+  // Soft ceiling: tall/wide windows stay readable instead of ballooning icons.
+  const raw = Math.min(hScale, wScale);
+  return Math.max(0.4, Math.min(0.92, raw));
 }
 
 /** Label half-width that stays inside a column band (never crosses mid). */
@@ -110,8 +113,8 @@ export function layoutTopology({ width, height, destinations }) {
   return { local, hubs: [], nodes, edges, scale };
 }
 
-const BASE_REPO_R = 30;
-const BASE_HUB_R = 30;
+const BASE_REPO_R = 26;
+const BASE_HUB_R = 26;
 /** Space reserved under hub icon for the Public/Private label. */
 export const HUB_LABEL_H = 22;
 const MIN_REPO_GAP = 88;
@@ -152,8 +155,9 @@ export function layoutRepoTopology({ width, height, repos, hubFor = hubForVisibi
   const halfBand = Math.max(48, leftBand.x1 - leftBand.x0);
 
   // At most 2 icons/column on narrow; otherwise fit by pitch.
-  const perRowCap = phone ? 2 : narrow ? 2 : width < 780 ? 3 : 6;
-  const hardLabelCap = phone ? 64 : narrow ? 80 : 96;
+  // Cap columns so fullscreen never packs six fat avatars over their names.
+  const perRowCap = phone ? 2 : narrow ? 2 : width < 780 ? 3 : width < 1000 ? 4 : 5;
+  const hardLabelCap = phone ? 56 : narrow ? 72 : 88;
 
   // Center spacing must clear icons + a comfortable label slice.
   let minGap = Math.max(

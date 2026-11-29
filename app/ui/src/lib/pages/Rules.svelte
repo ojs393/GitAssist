@@ -67,6 +67,8 @@
   let editTemplate = $state(false);
   let section = $state('quick');
   let previewSize = $state('normal');
+  /** result = what ships; changes = line diff of what GitAssist changed */
+  let previewView = $state('result');
   let lastTabId = $state('');
   const SECTIONS = [
     { id: 'quick', label: 'Quick', icon: 'sparkle' },
@@ -196,7 +198,7 @@
   </div>
 {/if}
 
-<div class="tab-bar">
+<div class="tab-bar page-tabs">
   <Tabs options={SECTIONS} value={section} onchange={(v) => (section = v)} />
 </div>
 
@@ -306,7 +308,7 @@
     <section class="card preview sticky">
       <header class="card-head">
         <div class="card-title"><span class="card-icon"><Icon name="eye" size={16} /></span><h2>Preview</h2>
-          <Info><p>Edit the sample to see exactly what GitAssist does with it. Uses your unsaved changes.</p></Info>
+          <Info><p>Sample input above, then what the commit or PR will look like after GitAssist. Uses your unsaved changes.</p></Info>
         </div>
         <div class="card-actions">
           <button class="icon-btn" title="Reset sample" aria-label="Reset sample" onclick={() => { sampleBody = SAMPLES[tab.id] ?? ''; sampleTitle = SAMPLE_TITLES[tab.id] ?? ''; }}><Icon name="refresh" size={15} /></button>
@@ -315,8 +317,9 @@
         </div>
       </header>
       {#if previewSize !== 'min'}
+      <p class="preview-label muted-2 small">Sample input</p>
       {#if showTitle}<input class="full" bind:value={sampleTitle} placeholder="Title" />{/if}
-      <textarea class="mono sample" rows="7" bind:value={sampleBody}></textarea>
+      <textarea class="mono sample" rows="5" bind:value={sampleBody}></textarea>
       {#if previewError}
         <p class="bad small">{previewError}</p>
       {:else if result && verdict}
@@ -326,10 +329,25 @@
             {#each result.findings as f}<li class={f.mode}><Icon name={f.mode === 'fix' ? 'wrench' : f.mode === 'block' ? 'x' : 'alert'} size={13} /> {clean(f.message)}</li>{/each}
           </ul>
         {/if}
-        {#if showTitle && result.title}<div class="out-title">{result.title}</div>{/if}
-        <div class="diff">
-          {#each diff as l}<div class="dl {l.kind}"><span class="dm">{l.kind === 'del' ? '−' : l.kind === 'add' ? '+' : ''}</span><span class="dt">{l.text || ' '}</span></div>{/each}
+        <div class="preview-switch">
+          <button type="button" class:active={previewView === 'result'} onclick={() => (previewView = 'result')}>Will look like</button>
+          <button type="button" class:active={previewView === 'changes'} onclick={() => (previewView = 'changes')}>Changes</button>
         </div>
+        {#if previewView === 'result'}
+          <div class="preview-result">
+            {#if showTitle && (result.title || sampleTitle)}
+              <div class="out-title">{result.title || sampleTitle}</div>
+            {/if}
+            <pre class="out-body mono">{result.body ?? ''}</pre>
+          </div>
+        {:else}
+          <div class="diff" aria-label="Line changes">
+            {#each diff as l}<div class="dl {l.kind}"><span class="dm">{l.kind === 'del' ? '−' : l.kind === 'add' ? '+' : ''}</span><span class="dt">{l.text || ' '}</span></div>
+            {:else}
+              <div class="dl same"><span class="dm"></span><span class="dt muted">No line changes</span></div>
+            {/each}
+          </div>
+        {/if}
       {/if}
       {/if}
     </section>

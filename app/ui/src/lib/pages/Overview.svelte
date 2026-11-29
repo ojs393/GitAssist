@@ -567,25 +567,25 @@
 
 <style>
   .topo-canvas {
-    height: clamp(280px, 52vh, 680px);
-    min-height: 260px;
+    height: clamp(260px, 42vh, 520px);
+    min-height: 240px;
   }
   .topo-canvas.tall {
-    height: clamp(320px, 58vh, 760px);
-    min-height: 300px;
+    height: clamp(300px, 48vh, 580px);
+    min-height: 280px;
   }
   @media (max-width: 720px) {
     .topo-canvas,
     .topo-canvas.tall {
-      height: clamp(280px, 46vh, 440px);
-      min-height: 260px;
+      height: clamp(260px, 44vh, 400px);
+      min-height: 240px;
     }
   }
   @media (max-width: 480px) {
     .topo-canvas,
     .topo-canvas.tall {
-      height: clamp(300px, 48vh, 400px);
-      min-height: 280px;
+      height: clamp(280px, 46vh, 380px);
+      min-height: 260px;
     }
   }
   .agent-action {
